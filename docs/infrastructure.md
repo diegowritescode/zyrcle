@@ -253,7 +253,7 @@ deploys. [Section 8](#8-cicd) lists every job.
   and names the release in error reports.
 - **Third-party images by digest.** `postgres:17-alpine` and `eclipse-mosquitto:2.1.4-alpine` in
   compose, and the base images `python:3.13-slim`, `node:22-alpine` and
-  `nginxinc/nginx-unprivileged:1.29-alpine`, carry an `@sha256:` digest. Dependabot opens weekly
+  `nginxinc/nginx-unprivileged:1.31-alpine`, carry an `@sha256:` digest. Dependabot opens weekly
   pull requests for the Dockerfiles in `apps/api`, `apps/web` and `infra/l1/node` and for
   `deploy/compose.yml`, and monthly ones for GitHub Actions; each runs the whole CI. They do not
   propose a new Python minor or major version, a new Node major version or a new Postgres major
@@ -272,7 +272,7 @@ deploys. [Section 8](#8-cicd) lists every job.
   migrations, and runs as user `zyrcle` (UID 10001). Its default command is `zyrcle-api serve
   --host 0.0.0.0 --port 8000`. The same image runs the simulator.
 - **The web image** ([apps/web/Dockerfile](../apps/web/Dockerfile)) builds the Vite app with
-  `node:22-alpine` and serves it with `nginxinc/nginx-unprivileged:1.29-alpine` on port 8080, both
+  `node:22-alpine` and serves it with `nginxinc/nginx-unprivileged:1.31-alpine` on port 8080, both
   pinned by digest. The `VITE_*` values are baked in at build time
   ([section 5.4](#54-web-and-mobile-build-time-settings)).
 

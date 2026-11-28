@@ -291,7 +291,10 @@ with Diego's approval: it moved Python from 3.13 to 3.15 and Node from 22 to 26,
 no longer built because the lock file holds the hashes of the Python 3.13 files. Dependabot now
 skips those version jumps ([ADR 0032](adr/0032-deploys-pinned-recorded-and-backed-up.md),
 amendment). #4, which moved Postgres from 17 to 19, was closed the same way: a new major version
-needs the database dumped and restored, so Dependabot skips those too. Production did not change.
+needs the database dumped and restored, so Dependabot skips those too. Under the new rules
+Dependabot opened #5 at once, with only nginx from 1.29 to 1.31; it passed all nine CI jobs and
+was merged with Diego's approval. Production did not change; the new nginx goes out with the next
+deploy.
 
 ## Where the old things are
 
