@@ -19,6 +19,11 @@ updates:
   - package-ecosystem: docker-compose
     directory: "/deploy"
     schedule: { interval: weekly }
+    # A new Postgres major version stores its data in a new format: it needs a dump and a restore
+    # and CI's database moved with it, so it is planned as its own change too.
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: "/"
     schedule: { interval: monthly }

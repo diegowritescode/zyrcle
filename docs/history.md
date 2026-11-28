@@ -290,7 +290,8 @@ the release that followed built and published both images with the new actions. 
 with Diego's approval: it moved Python from 3.13 to 3.15 and Node from 22 to 26, and the API image
 no longer built because the lock file holds the hashes of the Python 3.13 files. Dependabot now
 skips those version jumps ([ADR 0032](adr/0032-deploys-pinned-recorded-and-backed-up.md),
-amendment). Production did not change.
+amendment). #4, which moved Postgres from 17 to 19, was closed the same way: a new major version
+needs the database dumped and restored, so Dependabot skips those too. Production did not change.
 
 ## Where the old things are
 

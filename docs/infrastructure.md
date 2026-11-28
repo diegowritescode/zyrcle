@@ -256,8 +256,9 @@ deploys. [Section 8](#8-cicd) lists every job.
   `nginxinc/nginx-unprivileged:1.29-alpine`, carry an `@sha256:` digest. Dependabot opens weekly
   pull requests for the Dockerfiles in `apps/api`, `apps/web` and `infra/l1/node` and for
   `deploy/compose.yml`, and monthly ones for GitHub Actions; each runs the whole CI. They do not
-  propose a new Python minor or major version or a new Node major version: those need the API's
-  lock file made again and CI moved with them, so they are planned as their own change
+  propose a new Python minor or major version, a new Node major version or a new Postgres major
+  version: those need the API's lock file made again, or the database dumped and restored, and CI
+  moved with them, so they are planned as their own change
   ([ADR 0032](adr/0032-deploys-pinned-recorded-and-backed-up.md), amendment of 2026-11-28).
 - **Logging.** The `x-logging` anchor keeps Docker's JSON log files at 10 MB, three files per
   container. `migrate` does not use it.

@@ -47,3 +47,10 @@ their tags.
   fixes published under the same tags (`python:3.13-slim`, `node:22-alpine`) and the other images'
   updates. Diego approved closing #2 and this setting on 2026-11-28: "si, cierra la #2 y configura
   dependabot".
+- **2026-11-28, Claude (Postgres majors too):** pull request #4 of 2026-11-23 moved
+  `deploy/compose.yml` from `postgres:17-alpine` to `postgres:19-alpine`. A new major version of
+  Postgres does not read the data files of the old one: the database has to be dumped and restored,
+  and the `api` and `e2e` jobs of CI, which start `postgres:17-alpine`, have to move with it.
+  Dependabot now ignores new Postgres major versions in compose, so the weekly pull requests only
+  bring the fixes published under `17-alpine`. #4 was closed. Diego approved it on 2026-11-28:
+  "Adelante, te autorizo".
