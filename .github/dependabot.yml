@@ -7,6 +7,15 @@ updates:
     schedule: { interval: weekly }
     groups:
       base-images: { patterns: ["*"] }
+    # Only fixes within the language versions the project runs on (ADR 0032, amendment of
+    # 2026-11-28). A new Python minor version needs apps/api/requirements.txt locked again for it
+    # (ADR 0044) and CI moved with it; a new Node major version needs CI moved too. Those are
+    # planned as their own change, not merged from a pull request.
+    ignore:
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker-compose
     directory: "/deploy"
     schedule: { interval: weekly }

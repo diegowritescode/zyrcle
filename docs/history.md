@@ -281,6 +281,17 @@ still leads to `/sites`. With Diego's approval ("si, autorizo subirlo a main y d
 to production at 20:41 UTC as `47e7fee`, with a backup first and no migration; production answered
 404 on both old routes and sent none of the old fields.
 
+## 2026-11-28: the update pull requests
+
+Diego asked for Dependabot's pull requests #2 and #3 to be reviewed and merged. #3 moved the
+GitHub Actions to their new major versions; their release notes break nothing the workflows use.
+It was brought up to date with `main`, passed all nine CI jobs, and went to `main` as `a46645d`;
+the release that followed built and published both images with the new actions. #2 was closed
+with Diego's approval: it moved Python from 3.13 to 3.15 and Node from 22 to 26, and the API image
+no longer built because the lock file holds the hashes of the Python 3.13 files. Dependabot now
+skips those version jumps ([ADR 0032](adr/0032-deploys-pinned-recorded-and-backed-up.md),
+amendment). Production did not change.
+
 ## Where the old things are
 
 | What | Where |

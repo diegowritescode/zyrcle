@@ -57,7 +57,7 @@ code format. If a number in the code changes how money, weight or trust is handl
 | [0029](0029-closed-loop-payments.md) | Paying campus merchants; redeeming ZYR for pesos; Treasury v3 | accepted 2026-11-23 | Claude proposed (v1 block 2, M6, after ADR 0004); Diego confirmed it |
 | [0030](0030-blocks-3-and-4.md) | Blocks 3 and 4: foundations and operations first, then every party | accepted 2026-11-23 | Diego asked for one large plan in two blocks and confirmed it; Claude proposed the split, order and designs |
 | [0031](0031-testing-and-the-pre-production-check.md) | Every party's journey tested in CI; coverage floors that only go up | accepted 2026-11-23 | Claude (block 3, M8); Diego confirmed it |
-| [0032](0032-deploys-pinned-recorded-and-backed-up.md) | Deploys pinned by digest, recorded, backed up before migrating; base images pinned | accepted 2026-11-23 | Claude (block 3, M9); Diego confirmed it |
+| [0032](0032-deploys-pinned-recorded-and-backed-up.md) | Deploys pinned by digest, recorded, backed up before migrating; base images pinned | accepted 2026-11-23, amended 2026-11-28 | Claude (block 3, M9); Diego confirmed it |
 | [0033](0033-error-reports-and-uptime.md) | Error reports to Sentry without personal data; uptime check from outside | accepted 2026-11-23 | Claude (block 3, M10); Diego confirmed it |
 | [0034](0034-encrypted-off-site-backups.md) | Encrypted copies off the VPS: database, validator identity, keys | accepted 2026-11-23 | Claude (block 3, M11); Diego confirmed it; needs his bucket and age key |
 | [0035](0035-rate-limits.md) | Rate limits on the whole API, per account, per address only for codes and sign-in | accepted 2026-11-23 | Claude (block 3, M12); Diego confirmed it |

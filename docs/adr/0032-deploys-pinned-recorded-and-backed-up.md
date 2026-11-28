@@ -35,3 +35,15 @@ their tags.
   for the next `git pull`.
 - A rollback across a migration is still manual: downgrade first, then deploy (runbook 9.2).
 - Updating Postgres or Mosquitto now happens through a reviewed pull request, not on a pull.
+
+## Amendments
+- **2026-11-28, Claude (Dependabot limited to fixes):** Dependabot's pull request #2 of 2026-11-23
+  moved the base images from Python 3.13 to 3.15 and from Node 22 to 26 in one step. Its Docker
+  build failed: `apps/api/requirements.txt` (ADR 0044) holds the hashes of the files built for
+  Python 3.13, and on 3.15 the files differ, so `pip install --require-hashes` refuses them. Moving
+  to a new Python or Node version means locking the dependencies again and moving CI with it, which
+  is a planned change, not a pull request to merge. `.github/dependabot.yml` now ignores new Python
+  minor and major versions and new Node major versions, so the weekly pull requests only bring the
+  fixes published under the same tags (`python:3.13-slim`, `node:22-alpine`) and the other images'
+  updates. Diego approved closing #2 and this setting on 2026-11-28: "si, cierra la #2 y configura
+  dependabot".
