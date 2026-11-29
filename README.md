@@ -27,14 +27,15 @@ roadmap, and every decision with who made it ([docs/adr](docs/adr/README.md)).
 | v1 block 1 (M1 to M4) | Hosts and sites, collection into bags weighed by the container, sale and settlement, operator console | deployed ([roadmap](docs/roadmap-v1.md)) |
 | v1 block 2 (M5 to M7) | Impact certificates with a permanent copy on IPFS, campus merchants with QR payments and redemptions (Treasury v3), pilot readiness | deployed |
 | Block 3 (M8 to M17) | Every party's journey tested in CI, deploys pinned by digest, error reports and an uptime check, encrypted off-site backups, rate limits, modules split, collection centers with their prices, scale tickets read from a photo, bank statement matching, a key of its own for the guardian, and a 2-of-3 Safe holding every admin power | deployed on 2026-11-23 ([roadmap](docs/roadmap-blocks-3-4.md)); the Safe holds the admin powers since that day. Error reports, off-site copies and ticket reading stay off until their accounts exist; the guardian keeps the oracle key until [runbook 9.13](docs/infrastructure.md#913-give-the-guardian-its-own-key) runs |
+| Landing, brand and web sign-in | The 3D scroll landing at `/`, the new mark and type on web, app and certificate, participants signing in on the web with an emailed code | built on branch `brand-landing`, ADRs [0049](docs/adr/0049-new-landing-and-brand.md) and [0050](docs/adr/0050-participants-sign-in-on-the-web-with-an-emailed-code.md) proposed |
 | Block 4 (M18 to M23) | What each party sees: participant, collector, host, merchant, a collection center portal, a new Android build | M18 and M19 built (each deposit's steps, personal impact, where to spend, fill alerts, collector earnings; [ADR 0041](docs/adr/0041-participant-timeline-impact-and-where-to-spend.md), [ADR 0042](docs/adr/0042-collector-fill-alerts-and-earnings.md)), deployed 2026-11-26; M20 to M23 planned |
 
 The loop closes end to end, on simulated containers: a signed device protocol, a container
 simulator with all its sensors, a backend that runs the session state machine and the anti-cheating
 checks, and a Treasury on the project's own L1 that pays an advance in ZYR at the deposit and the
-rest when the material is sold and the pesos reach the bank. The web app keeps the hackathon design
+rest when the material is sold and the pesos reach the bank. The web app opens with a 3D scroll landing and wears the platform's mark and type (ADR 0049)
 and runs on real data: live platform totals, the resident flow (QR scan, live weight, verdict,
-payment) with an embedded wallet or MetaMask/Core, the dashboard of each host (a university, a
+payment) after signing in with an emailed code or MetaMask/Core, the dashboard of each host (a university, a
 residential complex) and its sites, impact certificates checked in the browser against the chain,
 the operator console at `/console`, and the page where the Safe's owners sign at `/multisig`. The
 mobile app is where participants deposit and pay, collectors empty containers, and merchants charge.
@@ -46,7 +47,7 @@ for every decision behind it, with who made it and when.
 ```
 apps/api          Backend: deposits, device link, collection, sales and settlement, payments,
                   certificates, the operator's routes, workers, CLI (FastAPI, Postgres)
-apps/web          Web app: the hackathon design on the new API, the console, the multisig page
+apps/web          Web app: the landing, sign-in by emailed code, dashboards, the console, the multisig page
 apps/mobile       Resident, collector and merchant app (Expo, React Native)
 packages/client   API client, SIWE message, QR codes, labels and error scrubbing for web and mobile
 packages/protocol Device protocol shared by the API and the simulator

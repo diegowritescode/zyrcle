@@ -187,7 +187,7 @@ segundos e inténtalo de nuevo."
 
 | Class | Routes | Counted by | Per minute |
 |---|---|---|---|
-| Emailed codes | `POST /v1/me/email`, `/v1/me/email/verify`, `/v1/recovery/code`, `/v1/recovery`, `/v1/operator/login/code`, `/v1/operator/login`, `/v1/center/login/code`, `/v1/center/login` | IP address | 20 |
+| Emailed codes | `POST /v1/me/email`, `/v1/me/email/verify`, `/v1/recovery/code`, `/v1/recovery`, `/v1/auth/email/code`, `/v1/auth/email`, `/v1/operator/login/code`, `/v1/operator/login`, `/v1/center/login/code`, `/v1/center/login` | IP address | 20 |
 | Phone sign-in | `POST /v1/auth/nonce`, `/v1/auth/verify` | IP address | 120 |
 | Writes | other `POST`, `PUT`, `PATCH`, `DELETE` | account (a token whose signature checks), else IP address | 120 |
 | Reads | other `GET` | account, else IP address | 600 |
@@ -253,7 +253,7 @@ exactly `Bearer ` (capital B, one space). A missing or different header gives
 
 | Caller | Token | Lifetime | Get it from |
 |---|---|---|---|
-| Participant (and collector) | participant JWT, `role: resident` | 24 h | `POST /v1/auth/verify` |
+| Participant (and collector) | participant JWT, `role: resident` | 24 h | `POST /v1/auth/verify`, or `POST /v1/auth/email` from a browser ([ADR 0050](adr/0050-participants-sign-in-on-the-web-with-an-emailed-code.md)) |
 | Operator, admin | operator JWT, `role: operator` | 8 h | `POST /v1/operator/login` |
 | Collection center staff | center JWT, `role: center` | 8 h | `POST /v1/center/login` |
 | Machines (deploy, seed, tests) | the shared operator token, `ZYRCLE_OPERATOR_TOKEN` | until rotated | deployment secret |
@@ -361,6 +361,31 @@ What the answer means:
 - the new phone's temporary participant is folded into the account and deleted, so its token fails
   step 2 (401). The new phone signs in again and gets the old `resident_id`, balance and history;
 - if the old phone ever signs in again, `POST /v1/auth/verify` answers `403 key_retired`.
+
+### Participants on the web: emailed code
+
+From a browser, a participant signs in or signs up with a six-digit code sent to their email
+([ADR 0050](adr/0050-participants-sign-in-on-the-web-with-an-emailed-code.md)). There is no
+password, and the account still belongs to a key.
+
+- `POST /v1/auth/email/code` with `{email}` emails a code to any address and answers `202` with
+  `{sent_to, expires_in_s, resend_in_s}` (`sent_to` is masked). The codes follow the operators'
+  rules, with their own audience, `resident`. Without email on the server: `503 email_unavailable`.
+- `POST /v1/auth/email` with `{email, code, message?, signature?}`:
+  - **An account uses that email:** the code opens an *email session* on it. The answer has
+    `via: "email"`.
+  - **No account uses it:** `message` and `signature` must be a Sign-In with Ethereum proof (as in
+    `POST /v1/auth/verify`) from a key the browser created. That key signs in, which creates the
+    account, and the email becomes its verified email. The answer has `via: "key"`, and
+    `created` says whether the account is new. Without the proof the answer is
+    `422 signature_required` and the code is not spent.
+  - Either way the answer is `{token, resident_id, address, owner, email, via, created}`. A wrong
+    or expired code gives `401 code_invalid`.
+
+**Email sessions.** Their token carries `via: "email"` and `em`, a keyed fingerprint of the email,
+instead of `key`. Every request checks that the account's email still has that fingerprint, so a
+changed email ends them (`401 session ended: sign in again`). Participant routes refuse them by
+default with `403 needs_phone`; the routes open to them say so in section 3.3.
 
 ### Operators: email code
 
@@ -567,30 +592,34 @@ an unknown host.
 
 ### 3.3 Participant
 
-All routes need a participant JWT, except the two sign-in routes.
+All routes need a participant JWT, except the sign-in routes. Routes marked **email** also accept an
+email session (section 2); the others answer it `403 needs_phone`, because they need the account's
+key.
 
 | Method and path | Success | What it does | ADR |
 |---|---|---|---|
 | `POST /v1/auth/nonce` | 200 | a single-use sign-in nonce (public) | [0010](adr/0010-smart-accounts-and-recovery.md) |
 | `POST /v1/auth/verify` | 200 | SIWE sign-in, returns the JWT (public) | [0010](adr/0010-smart-accounts-and-recovery.md) |
-| `POST /v1/sessions` | 201 | open a container to deposit | [0005](adr/0005-device-link-mqtt.md), [0009](adr/0009-time-slots.md) |
-| `GET /v1/sessions/{session_id}` | 200 | one of your sessions | [0005](adr/0005-device-link-mqtt.md) |
-| `POST /v1/sessions/{session_id}/finish` | 200 | "done": close the lid | [0005](adr/0005-device-link-mqtt.md) |
-| `WS /v1/sessions/{session_id}/live` | | live readings and states (section 4) | [0005](adr/0005-device-link-mqtt.md) |
-| `GET /v1/me` | 200 | your account, balance, payouts, history with each deposit's steps | [0003](adr/0003-advance-and-settlement.md), [0010](adr/0010-smart-accounts-and-recovery.md), [0013](adr/0013-sale-and-settlement.md), [0041](adr/0041-participant-timeline-impact-and-where-to-spend.md) |
-| `GET /v1/me/impact` | 200 | your verified and sold kilograms and the CO2e avoided, per material and month | [0027](adr/0027-impact-certificates.md), [0041](adr/0041-participant-timeline-impact-and-where-to-spend.md) |
+| `POST /v1/auth/email/code` | 202 | email a sign-in code to any address (public) | [0050](adr/0050-participants-sign-in-on-the-web-with-an-emailed-code.md) |
+| `POST /v1/auth/email` | 200 | sign in or sign up with that code (public) | [0050](adr/0050-participants-sign-in-on-the-web-with-an-emailed-code.md) |
+| `POST /v1/sessions` | 201 | open a container to deposit (**email**) | [0005](adr/0005-device-link-mqtt.md), [0009](adr/0009-time-slots.md) |
+| `GET /v1/sessions/{session_id}` | 200 | one of your sessions (**email**) | [0005](adr/0005-device-link-mqtt.md) |
+| `POST /v1/sessions/{session_id}/finish` | 200 | "done": close the lid (**email**) | [0005](adr/0005-device-link-mqtt.md) |
+| `WS /v1/sessions/{session_id}/live` | | live readings and states (section 4) (**email**) | [0005](adr/0005-device-link-mqtt.md) |
+| `GET /v1/me` | 200 | your account, balance, payouts, history with each deposit's steps (**email**) | [0003](adr/0003-advance-and-settlement.md), [0010](adr/0010-smart-accounts-and-recovery.md), [0013](adr/0013-sale-and-settlement.md), [0041](adr/0041-participant-timeline-impact-and-where-to-spend.md) |
+| `GET /v1/me/impact` | 200 | your verified and sold kilograms and the CO2e avoided, per material and month (**email**) | [0027](adr/0027-impact-certificates.md), [0041](adr/0041-participant-timeline-impact-and-where-to-spend.md) |
 | `PUT /v1/me/push-token` | 204 | where to send your push notifications | [0008](adr/0008-push-notifications.md) |
-| `GET /v1/containers/{container_id}/slots?day=` | 200 | one day of a container's hours | [0009](adr/0009-time-slots.md) |
-| `GET /v1/bookings` | 200 | your upcoming bookings | [0009](adr/0009-time-slots.md) |
-| `POST /v1/bookings` | 201 | book an hour | [0009](adr/0009-time-slots.md) |
-| `DELETE /v1/bookings/{booking_id}` | 200 | cancel a booking | [0009](adr/0009-time-slots.md) |
-| `GET /v1/me/account` | 200 | recovery email and recoveries you are part of | [0010](adr/0010-smart-accounts-and-recovery.md) |
+| `GET /v1/containers/{container_id}/slots?day=` | 200 | one day of a container's hours (**email**) | [0009](adr/0009-time-slots.md) |
+| `GET /v1/bookings` | 200 | your upcoming bookings (**email**) | [0009](adr/0009-time-slots.md) |
+| `POST /v1/bookings` | 201 | book an hour (**email**) | [0009](adr/0009-time-slots.md) |
+| `DELETE /v1/bookings/{booking_id}` | 200 | cancel a booking (**email**) | [0009](adr/0009-time-slots.md) |
+| `GET /v1/me/account` | 200 | recovery email and recoveries you are part of (**email**) | [0010](adr/0010-smart-accounts-and-recovery.md) |
 | `POST /v1/me/email` | 202 | email a code to confirm a recovery email | [0010](adr/0010-smart-accounts-and-recovery.md) |
 | `POST /v1/me/email/verify` | 200 | confirm the recovery email with the code | [0010](adr/0010-smart-accounts-and-recovery.md) |
 | `POST /v1/recovery/code` | 202 | email a code to recover an older account | [0010](adr/0010-smart-accounts-and-recovery.md) |
 | `POST /v1/recovery` | 201 | start moving that account to this phone | [0010](adr/0010-smart-accounts-and-recovery.md) |
 | `DELETE /v1/recovery/{recovery_id}` | 200 | cancel a recovery (either side) | [0010](adr/0010-smart-accounts-and-recovery.md) |
-| `POST /v1/me/consent` | 200 | accept the data-processing policy in force | [0028](adr/0028-pilot-readiness.md) |
+| `POST /v1/me/consent` | 200 | accept the data-processing policy in force (**email**) | [0028](adr/0028-pilot-readiness.md) |
 | `GET /v1/payments/{payment_id}` | 200 | a merchant's charge, after scanning its QR | [0029](adr/0029-closed-loop-payments.md) |
 | `POST /v1/payments/{payment_id}/intent` | 200 | the typed data to sign to pay it | [0029](adr/0029-closed-loop-payments.md) |
 | `POST /v1/payments/{payment_id}/pay` | 200 | pay it with that signature | [0029](adr/0029-closed-loop-payments.md) |

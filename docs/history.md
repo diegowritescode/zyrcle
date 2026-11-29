@@ -357,6 +357,17 @@ Core, 10 ZYR of gas from Core, and the execution paid by the operator key. The f
 literal `$HOME` in it; it was corrected to the absolute path before compose read it, and the
 runbook now says so. The deploy of `7a7370b` at 05:21 UTC carried the change.
 
+## 2026-11-29: a new landing, a new mark, and signing in with an email
+
+Diego asked for a landing that would impress a university: a 3D story that moves with the scroll.
+It was researched (references from award sites, recycling and payments), built as a separate page,
+reviewed, given 2D scroll illustrations and a mobile pass, and then he asked to make it the
+official one at `/`, replacing the hackathon home, with a new logo and type for the whole
+platform, the app included (ADR 0049). The hackathon look of ADR 0018 ends there; its palette and
+copy rules stay. In the same request he asked whether a crypto product needs a sign-in; he chose
+an emailed code, which signs people in or up without passwords while the account keeps belonging
+to a key (ADR 0050). Until then the web created a wallet for every visitor and showed its address.
+
 ## Where the old things are
 
 | What | Where |

@@ -6,7 +6,7 @@ who are new to the codebase.
 
 The code is the source of truth: [`models/`][models] and the migrations in
 [`migrations/versions/`][versions]. If this document and the code disagree, the code wins, and this
-document needs a fix. This document describes the schema at migration `0019`: 40 tables, plus
+document needs a fix. This document describes the schema at migration `0020`: 40 tables, plus
 Alembic's own.
 
 ## Contents
@@ -1617,7 +1617,7 @@ exactly like one that does.
 | Column | Type | Null | Meaning |
 |---|---|---|---|
 | `id` | uuid | no | Primary key. |
-| `audience` | varchar(16) | no | `operator` (default) or `center` ([ADR 0048](adr/0048-center-portal.md)). A code only opens its own door. |
+| `audience` | varchar(16) | no | `operator` (default), `center` ([ADR 0048](adr/0048-center-portal.md)) or `resident`, a participant signing in on the web ([ADR 0050](adr/0050-participants-sign-in-on-the-web-with-an-emailed-code.md)). A code only opens its own door. |
 | `email` | varchar(254) | no | The address, lowercase. No foreign key. |
 | `code_hash` | varchar(64) | no | HMAC-SHA256, hex, keyed with `settings.jwt_secret`, over `audience\|email\|code`. |
 | `attempts` | integer | no | Default 0. Wrong guesses. |
@@ -1630,13 +1630,14 @@ exactly like one that does.
 - `operator_code_audience_valid`.
 
 **Written by:** `issue_login_code` and `take_login_code` in [`operator_auth.py`][operator-auth],
-for the console's and the portal's sign-in. An email is enqueued only for an active account's
-address.
+for the console's and the portal's sign-in, and for participants signing in on the web
+([`resident_login.py`](../apps/api/src/zyrcle_api/resident_login.py)). An email is enqueued only
+for an active account's address, except for participants, where any address may sign up.
 
 ### 3.8 `alembic_version`
 
 Alembic's own bookkeeping table. One row, `version_num varchar(32)`, holds the current revision
-(`0019`).
+(`0020`).
 
 ## 4. State machines
 

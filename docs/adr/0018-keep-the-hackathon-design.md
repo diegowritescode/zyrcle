@@ -19,3 +19,8 @@ started with.
 ## Consequences
 - The mobile app reproduces the palette with React Native `StyleSheet` (ADR 0024).
 - Pages show empty states until there is real data.
+
+## Amendment 2026-11-29
+The first decision (keep the hackathon's visual design) is superseded by
+[ADR 0049](0049-new-landing-and-brand.md): a new landing at the root and a new mark and type across
+the platform, at Diego's request. The copy rules stay.
