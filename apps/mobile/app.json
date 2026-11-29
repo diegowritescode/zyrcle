@@ -18,8 +18,9 @@
     "android": {
       "package": "xyz.deviego.zyrcle",
       "adaptiveIcon": {
-        "backgroundColor": "#FFFFFF",
-        "foregroundImage": "./assets/images/android-icon-foreground.png"
+        "backgroundColor": "#1E4D22",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false
     },
@@ -32,7 +33,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FFFFFF",
+          "backgroundColor": "#EEF2E6",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 140
         }
@@ -50,7 +51,7 @@
         "expo-notifications",
         {
           "icon": "./assets/images/notification-icon.png",
-          "color": "#10B981",
+          "color": "#1E4D22",
           "defaultChannel": "payments"
         }
       ]

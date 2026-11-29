@@ -14,7 +14,8 @@ import { CameraView, useCameraPermissions, type BarcodeScanningResult } from "ex
 import * as Haptics from "expo-haptics";
 import { CheckCircle2, PackageCheck, PackageOpen, ScanLine, Trash2, TriangleAlert, Weight } from "lucide-react-native";
 import { useRef, useState } from "react";
-import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "@/ui/Text";
 import { ContainersCard, EarningsCard } from "@/features/CollectorBoard";
 import { DemoContainers } from "@/features/DemoContainers";
 import { api } from "@/lib/api";

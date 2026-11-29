@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { ACTIVE, dayLabel, kg, localDay, pesos, shortHex, slotLabel } from "@zyrcle/client";
-import { Image } from "expo-image";
 import { router } from "expo-router";
 import { BellRing, CalendarClock, ChevronRight, CircleDollarSign, Mail, QrCode, Recycle, ShieldCheck } from "lucide-react-native";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "@/ui/Text";
+import { BrandLogo } from "@/ui/Brand";
 import { PrivacyCard } from "@/account/PrivacyCard";
 import { RecoveryAlerts } from "@/account/RecoveryAlerts";
 import { useAccount } from "@/account/useAccount";
@@ -56,10 +57,7 @@ export default function Home() {
       }}
     >
       <View style={styles.header}>
-        <View style={styles.brand}>
-          <Image source={require("@/assets/images/logo.png")} style={styles.logo} accessibilityIgnoresInvertColors />
-          <Text style={styles.brandText}>ZYRCLE</Text>
-        </View>
+        <BrandLogo />
         <Pill label="Testnet" tone="info" />
       </View>
 
@@ -179,9 +177,6 @@ export default function Home() {
 
 const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  brand: { flexDirection: "row", alignItems: "center", gap: space(2) },
-  logo: { width: 40, height: 40 },
-  brandText: { fontSize: 20, fontWeight: "700", color: colors.forest },
   balanceLabel: { color: "rgba(255,255,255,0.9)", fontSize: 14, fontWeight: "500" },
   balance: { color: colors.white, fontSize: 40, fontWeight: "700", marginTop: space(1), fontVariant: ["tabular-nums"] },
   balanceNote: { color: "rgba(255,255,255,0.85)", fontSize: 13, marginTop: space(1) },

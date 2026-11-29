@@ -1,17 +1,9 @@
-/** Small building blocks in the hackathon's style: white rounded cards, emerald buttons, pills. */
+/** Small building blocks: white rounded cards, buttons, pills, in the platform's type (ADR 0049). */
 import { LinearGradient } from "expo-linear-gradient";
 import type { ReactNode } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type PressableProps,
-  type StyleProp,
-  type TextProps,
-  type ViewStyle,
-} from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View, type PressableProps, type StyleProp, type TextProps, type ViewStyle } from "react-native";
+import { Text } from "@/ui/Text";
+import { fonts } from "./fonts";
 import { colors, gradients, radius, space } from "./theme";
 
 export function Title({ style, ...props }: TextProps) {
@@ -151,8 +143,8 @@ const styles = StyleSheet.create({
   chipSelected: { backgroundColor: colors.emerald, borderColor: colors.emerald },
   chipText: { fontSize: 14, fontWeight: "600", color: colors.forestDark },
   chipHint: { fontSize: 11, color: colors.muted, marginTop: 1 },
-  title: { fontSize: 28, fontWeight: "700", color: colors.forestDark, letterSpacing: -0.3 },
-  heading: { fontSize: 18, fontWeight: "600", color: colors.forest },
+  title: { fontSize: 30, fontFamily: fonts.display, color: colors.forestDark, letterSpacing: -0.8 },
+  heading: { fontSize: 19, fontFamily: fonts.displayBold, color: colors.forestDark, letterSpacing: -0.3 },
   body: { fontSize: 15, lineHeight: 22, color: colors.textSoft },
   muted: { fontSize: 13, lineHeight: 18, color: colors.muted },
   card: {

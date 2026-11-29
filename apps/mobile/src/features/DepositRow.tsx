@@ -14,7 +14,8 @@ import {
 } from "@zyrcle/client";
 import { Check, ChevronDown, Circle, Minus, Recycle, X } from "lucide-react-native";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "@/ui/Text";
 import { colors, familyColor, radius, space } from "@/ui/theme";
 
 /** One deposit in the resident's history: material, weight, container, date, its payment (the

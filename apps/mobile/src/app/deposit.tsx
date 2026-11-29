@@ -22,7 +22,9 @@ import * as Haptics from "expo-haptics";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { CheckCircle2, Clock, Info, Recycle, Weight, XCircle } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "@/ui/Text";
+import { fonts } from "@/ui/fonts";
 import { useDepositSession } from "@/hooks/useDepositSession";
 import { api } from "@/lib/api";
 import { Body, Button, Card, GradientCard, Heading, Muted, Notice, Pill, Title } from "@/ui/kit";
@@ -326,6 +328,6 @@ const styles = StyleSheet.create({
   payLabel: { color: "rgba(255,255,255,0.9)", fontSize: 14 },
   payAmount: { color: colors.white, fontSize: 36, fontWeight: "700", marginTop: space(1) },
   payStatus: { color: "rgba(255,255,255,0.95)", fontSize: 14 },
-  payTx: { color: "rgba(255,255,255,0.85)", fontSize: 12, marginTop: space(1), fontFamily: Platform.select({ ios: "Menlo", default: "monospace" }) },
+  payTx: { color: "rgba(255,255,255,0.85)", fontSize: 12, marginTop: space(1), fontFamily: fonts.mono },
   payNote: { color: "rgba(255,255,255,0.85)", fontSize: 12, marginTop: space(3), lineHeight: 17 },
 });

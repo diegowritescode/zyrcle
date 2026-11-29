@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import type { MerchantListing } from "@zyrcle/client";
 import { Clock, MapPin } from "lucide-react-native";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "@/ui/Text";
 import { api } from "@/lib/api";
 import { Card, Heading, Muted } from "@/ui/kit";
 import { Screen } from "@/ui/Screen";

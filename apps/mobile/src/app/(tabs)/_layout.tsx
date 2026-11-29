@@ -1,5 +1,6 @@
 import { Tabs } from "expo-router";
 import { CalendarClock, History, House, Wallet } from "lucide-react-native";
+import { fonts } from "@/ui/fonts";
 import { colors } from "@/ui/theme";
 
 export default function TabsLayout() {
@@ -10,7 +11,7 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.emerald,
         tabBarInactiveTintColor: colors.muted,
         tabBarStyle: { backgroundColor: colors.white, borderTopColor: colors.border },
-        tabBarLabelStyle: { fontWeight: "600" },
+        tabBarLabelStyle: { fontFamily: fonts.bodySemi },
       }}
     >
       <Tabs.Screen name="index" options={{ title: "Inicio", tabBarIcon: ({ color, size }) => <House color={color} size={size} /> }} />

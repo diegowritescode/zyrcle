@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { MATERIALS, co2e, grams, monthLabel } from "@zyrcle/client";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "@/ui/Text";
 import { api } from "@/lib/api";
 import { Card, Heading, Muted } from "@/ui/kit";
 import { colors, radius, space } from "@/ui/theme";

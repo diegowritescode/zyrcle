@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { MATERIALS, familyOf } from "@zyrcle/client";
 import { Recycle } from "lucide-react-native";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "@/ui/Text";
 import { api } from "@/lib/api";
 import { WEB_URL } from "@/lib/config";
 import { Button, Card, Heading, Muted, Pill } from "@/ui/kit";

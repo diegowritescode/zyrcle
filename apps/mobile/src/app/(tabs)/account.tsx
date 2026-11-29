@@ -7,7 +7,9 @@ import * as WebBrowser from "expo-web-browser";
 import { router } from "expo-router";
 import { Bell, BellOff, BookOpen, Check, Copy, ExternalLink, KeyRound, LayoutDashboard, Store, Truck } from "lucide-react-native";
 import { useState } from "react";
-import { Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Linking, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "@/ui/Text";
+import { fonts } from "@/ui/fonts";
 import { api } from "@/lib/api";
 import { CHAIN_ID, REPO_URL, WEB_URL } from "@/lib/config";
 import { REMINDER_MINUTES, sendTestNotification, type PushSupport, type RegistrationStep } from "@/lib/notifications";
@@ -200,7 +202,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     padding: space(3),
   },
-  addressText: { fontFamily: Platform.select({ ios: "Menlo", default: "monospace" }), fontSize: 15, color: colors.forestDark },
+  addressText: { fontFamily: fonts.mono, fontSize: 15, color: colors.forestDark },
   linkRow: { flexDirection: "row", alignItems: "center", gap: space(3), paddingVertical: space(3) },
   linkText: { flex: 1, fontSize: 15, fontWeight: "500", color: colors.forestDark },
   divider: { height: 1, backgroundColor: colors.border },

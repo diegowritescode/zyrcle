@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ago, grams, monthLabel, pesos, type CollectorContainer } from "@zyrcle/client";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "@/ui/Text";
 import { api } from "@/lib/api";
 import { Card, Heading, Muted, Pill } from "@/ui/kit";
 import { colors, radius, space } from "@/ui/theme";
