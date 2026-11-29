@@ -367,6 +367,21 @@ export interface CollectorEarnings {
   total_cop: number;
 }
 
+/** A sign-in code on its way (docs/adr/0050): where it went, masked, and the timers. */
+export interface CodeSent {
+  sent_to: string;
+  expires_in_s: number;
+  resend_in_s: number;
+}
+
+/** POST /v1/auth/email: "key" when the browser's key signed in (new account), "email" when the code
+ * opened a session on the account that already uses the address (docs/adr/0050). */
+export interface EmailSignIn extends SignIn {
+  email: string;
+  via: "email" | "key";
+  created: boolean;
+}
+
 export interface SignIn {
   token: string;
   resident_id: string;
@@ -543,6 +558,9 @@ export function createApi(baseUrl: string) {
   const api = {
     nonce: () => call<{ nonce: string }>("/v1/auth/nonce", post()),
     verify: (message: string, signature: string) => call<SignIn>("/v1/auth/verify", post({ message, signature })),
+    emailCode: (email: string) => call<CodeSent>("/v1/auth/email/code", post({ email })),
+    emailSignIn: (body: { email: string; code: string; message?: string; signature?: string }) =>
+      call<EmailSignIn>("/v1/auth/email", post(body)),
 
     stats: () => call<Totals>("/v1/stats"),
     hosts: () => call<HostSummary[]>("/v1/hosts"),

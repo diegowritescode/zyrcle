@@ -18,6 +18,7 @@ const RecyclingPage = lazy(() => import("./pages/RecyclingPage"));
 const ContainerScreen = lazy(() => import("./pages/ContainerScreen"));
 const ComingSoon = lazy(() => import("./pages/ComingSoon"));
 const NotFound = lazy(() => import("./pages/NotFound"));
+const SignIn = lazy(() => import("./pages/SignIn"));
 
 const PageLoading = () => (
   <div className="min-h-screen flex items-center justify-center">
@@ -38,6 +39,7 @@ const App = () => (
           <Suspense fallback={<PageLoading />}>
             <Routes>
               <Route path="/" element={<Landing />} />
+              <Route path="/entrar" element={<SignIn />} />
               <Route path="/sites" element={<Sites />} />
               <Route path="/console" element={<Console />} />
               <Route path="/center" element={<CenterPortal />} />

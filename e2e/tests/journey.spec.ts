@@ -18,6 +18,7 @@ const errors = new Errors();
 let desk: Page;
 let collector: { page: Page; address: string };
 const operatorEmail = `diego-${Date.now().toString(36)}@zyrcle.test`;
+const participantEmail = `participante-${Date.now().toString(36)}@zyrcle.test`;
 
 test.beforeAll(async ({ browser }) => {
   desk = await openPage(browser, errors, "desk");
@@ -48,9 +49,24 @@ test("the university's dashboard shows its campuses and their containers", async
   await expect(desk.getByText("Contenedores inteligentes")).toBeVisible();
 });
 
-test("a participant recycles PET twice on the web and is paid an advance each time", async () => {
+test("the landing tells the story and leads to the app", async () => {
+  await desk.goto(`${WEB}/`, { waitUntil: "networkidle" });
+  await expect(desk.getByRole("heading", { level: 1, name: "Tira la botella. El contenedor te paga." })).toBeVisible();
+  await expect(desk.getByRole("link", { name: "Entrar", exact: true })).toBeVisible();
+  // The landing carries no session: the app's bar and its account menu are not on it.
+  await expect(desk.getByRole("button", { name: "Tu cuenta" })).toHaveCount(0);
+});
+
+test("a participant signs up with an emailed code and recycles PET twice on the web, paid an advance each time", async () => {
+  // ADR 0050: no session until they enter; one code creates the account and signs them in.
   await desk.goto(`${WEB}/recycling`, { waitUntil: "networkidle" });
-  await expect(desk.getByText("sesión iniciada con tu firma")).toBeVisible({ timeout: 30_000 });
+  await desk.getByRole("link", { name: "Entrar o crear cuenta" }).click();
+  await desk.getByLabel("Correo").fill(participantEmail);
+  await desk.getByRole("button", { name: "Enviar código" }).click();
+  await desk.getByLabel("Código").fill(await emailCode(participantEmail));
+  await expect(desk).toHaveURL(/\/recycling$/);
+  await expect(desk.getByText("en tu cuenta · red de pruebas")).toBeVisible({ timeout: 30_000 });
+  await expect(desk.getByRole("button", { name: "Tu cuenta" }).first()).toBeVisible();
   for (const bottles of [6, 4]) {
     const card = desk
       .locator("div.rounded-xl", { hasText: "Contenedor PET y HDPE" })
@@ -189,7 +205,7 @@ test("a sale confirmed against the bank settles the participants, the collector 
 test("the participant follows a deposit to the sale and sees their impact; the collector sees what to empty and what they earned", async () => {
   // ADR 0041: every step of the deposit, from the lid to the settlement, and the personal impact.
   await desk.goto(`${WEB}/recycling`, { waitUntil: "networkidle" });
-  await expect(desk.getByText("sesión iniciada con tu firma")).toBeVisible({ timeout: 30_000 });
+  await expect(desk.getByText("en tu cuenta · red de pruebas")).toBeVisible({ timeout: 30_000 });
   await desk.getByRole("tab", { name: "Mis depósitos" }).click();
   await expect(desk.getByText("Mi impacto")).toBeVisible();
   await expect(desk.getByRole("term").filter({ hasText: "CO2e evitado" })).toBeVisible();

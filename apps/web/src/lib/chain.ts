@@ -42,6 +42,22 @@ export function loadEmbeddedAccount(): PrivateKeyAccount {
   return privateKeyToAccount(key);
 }
 
+/** The key this browser already holds, without creating one (docs/adr/0050). */
+export function peekEmbeddedAccount(): PrivateKeyAccount | null {
+  const key = storage()?.getItem(KEY) as `0x${string}` | null;
+  return key && /^0x[0-9a-f]{64}$/i.test(key) ? privateKeyToAccount(key) : null;
+}
+
+/** A fresh key that is kept only if it ends up owning an account (a new sign-up). */
+export function candidateKey(): { key: `0x${string}`; account: PrivateKeyAccount } {
+  const key = generatePrivateKey();
+  return { key, account: privateKeyToAccount(key) };
+}
+
+export function keepEmbeddedKey(key: `0x${string}`): void {
+  storage()?.setItem(KEY, key);
+}
+
 export function resetEmbeddedAccount(): PrivateKeyAccount {
   storage()?.removeItem(KEY);
   return loadEmbeddedAccount();

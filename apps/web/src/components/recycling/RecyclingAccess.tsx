@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, CircleDollarSign, Edit, Loader2, QrCode, Recycle } from "lucide-react";
 import { toast } from "sonner";
+import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -11,7 +12,7 @@ import { useDepositSession } from "@/hooks/useDepositSession";
 import { ACTIVE, ApiError, MATERIALS, containerQr, parseContainerQr, parseManualCode, pesos, startErrorMessage, type ContainerInfo } from "@zyrcle/client";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { useWallet } from "@/wallet/context";
+import { NeedsSignIn, useWallet } from "@/wallet/context";
 import { ContainerDetails } from "./ContainerDetails";
 import { DemoContainers } from "./DemoContainers";
 import { QrScanner } from "./QrScanner";
@@ -42,11 +43,8 @@ export function RecyclingAccess() {
     const deposit = useDepositSession(token, onPaid);
     const session = deposit.session;
 
-    // Sign in as soon as the page opens when it is silent (embedded wallet). A browser wallet asks
-    // for its signature only when the resident opens a container.
-    useEffect(() => {
-        if (kind === "embedded") ensureToken().catch(() => setError("No pudimos iniciar sesión con tu wallet."));
-    }, [kind, address, ensureToken]);
+    // Nobody signed in, and no MetaMask or Core to sign with: they enter first (docs/adr/0050).
+    const signedOut = !token && kind !== "injected";
 
     // Another wallet means another resident: drop whatever the previous one was doing.
     const lastAddress = useRef(address);
@@ -64,7 +62,7 @@ export function RecyclingAccess() {
         try {
             await fn();
         } catch (e) {
-            setError(startErrorMessage(e));
+            setError(e instanceof NeedsSignIn ? "Entra primero para usar un contenedor." : startErrorMessage(e));
         } finally {
             setBusy(false);
         }
@@ -151,7 +149,7 @@ export function RecyclingAccess() {
                             {wallet.balance === null ? "—" : pesos(wallet.balance)}
                         </div>
                         <p className="text-xs text-eco-forest/60">
-                            en ZYR · {wallet.signingIn ? "firmando…" : token ? "sesión iniciada con tu firma" : "sin sesión"}
+                            {wallet.signingIn ? "firmando…" : token ? "en tu cuenta · red de pruebas" : "entra para ver tu saldo"}
                         </p>
                     </CardContent>
                 </Card>
@@ -163,8 +161,24 @@ export function RecyclingAccess() {
                 </p>
             )}
 
+            {signedOut ? (
+                <Card className="shadow-sm border-0 rounded-xl bg-white">
+                    <CardContent className="flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            <h2 className="font-display text-2xl font-extrabold tracking-tight text-eco-forest-dark">Entra para reciclar</h2>
+                            <p className="mt-1 max-w-xl text-eco-forest/70">
+                                Con tu correo y un código de 6 dígitos, sin contraseñas. Si es tu primera vez, tu cuenta se crea ahí mismo.
+                            </p>
+                        </div>
+                        <Button asChild className="rounded-full bg-eco-forest-dark px-6 text-white hover:bg-eco-forest">
+                            <Link to="/entrar?next=%2Frecycling">Entrar o crear cuenta</Link>
+                        </Button>
+                    </CardContent>
+                </Card>
+            ) : null}
+
             {/* Tarjeta principal */}
-            <Card className="shadow-sm border-0 rounded-xl bg-white">
+            <Card className={cn("shadow-sm border-0 rounded-xl bg-white", signedOut && "hidden")}>
                 <CardHeader>
                     <CardTitle className="text-xl text-eco-forest">
                         {session ? (ACTIVE.has(session.state) ? "Deposita y cierra" : "Resultado") : scanned ? "¿Qué vas a reciclar?" : "Accede a un contenedor"}
