@@ -19,6 +19,14 @@ export default {
 			}
 		},
 		extend: {
+			// Platform type (ADR 0049): Instrument Sans for text, Bricolage Grotesque for headings,
+			// Instrument Serif italic for one accented phrase, JetBrains Mono for labels and figures.
+			fontFamily: {
+				sans: ['"Instrument Sans Variable"', '"Instrument Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+				display: ['"Bricolage Grotesque Variable"', '"Bricolage Grotesque"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+				serif: ['"Instrument Serif"', 'Georgia', 'serif'],
+				mono: ['"JetBrains Mono Variable"', '"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+			},
 			colors: {
 				border: 'hsl(var(--border))',
 				input: 'hsl(var(--input))',

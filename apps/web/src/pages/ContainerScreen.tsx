@@ -5,6 +5,7 @@ import { ContainerQr } from "@/components/recycling/ContainerQr";
 import { StatusPill } from "@/components/recycling/StatusPill";
 import { MATERIALS, familyOf, manualCode, parseContainerQr } from "@zyrcle/client";
 import { api } from "@/lib/api";
+import { BrandLogo } from "@/components/brand/Logo";
 
 /**
  * What the container's own screen shows: a QR whose code rotates every 30 s, so only someone
@@ -25,8 +26,7 @@ const ContainerScreen = () => {
         <main className="min-h-screen flex items-center justify-center bg-gradient-to-br from-eco-lime/10 via-white to-eco-emerald/10 p-4">
             <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-eco-forest/10 p-8 text-center space-y-6">
                 <div className="flex items-center justify-center space-x-2">
-                    <img src="/favicon.svg" alt="" className="h-10 w-10" />
-                    <span className="text-xl font-bold text-eco-forest">ZYRCLE</span>
+                    <BrandLogo />
                 </div>
 
                 {isLoading ? (

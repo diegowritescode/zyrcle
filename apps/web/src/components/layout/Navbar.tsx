@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 import { WalletMenu } from "@/components/wallet/WalletMenu";
+import { BrandLogo } from "@/components/brand/Logo";
 
 const GROUPS = [
     {
@@ -46,9 +47,8 @@ export function Navbar() {
             <div className="container mx-auto px-4 py-3">
                 <div className="flex items-center justify-between">
                     {/* Logo */}
-                    <Link to="/" className="flex items-center space-x-2 transition-transform hover:scale-110">
-                        <img src="/favicon.svg" alt="Zyrcle" className="h-10 w-10" />
-                        <span className="text-xl font-bold text-eco-forest">ZYRCLE</span>
+                    <Link to="/" className="flex items-center" aria-label="Zyrcle, inicio">
+                        <BrandLogo />
                     </Link>
 
                     {/* Desktop Navigation */}

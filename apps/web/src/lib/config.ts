@@ -18,5 +18,8 @@ export const IPFS_GATEWAY: string = env.VITE_IPFS_GATEWAY || "https://gateway.pi
 export const SENTRY_DSN: string = env.VITE_SENTRY_DSN || "";
 /** The commit the build came from, set by the release workflow. */
 export const RELEASE: string | undefined = env.VITE_RELEASE || undefined;
+/** WhatsApp number for the landing's pilot button, digits only with the country code (57…); empty
+ * hides the button. Set by the release workflow from the repository variable CONTACT_WHATSAPP. */
+export const CONTACT_WHATSAPP: string = (env.VITE_CONTACT_WHATSAPP || "").replace(/\D/g, "");
 export const REPO_URL = "https://github.com/diegowritescode/zyrcle";
 export const docUrl = (path: string) => `${REPO_URL}/blob/main/${path}`;

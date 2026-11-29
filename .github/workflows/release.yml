@@ -63,6 +63,7 @@ jobs:
           build-args: |
             VITE_SENTRY_DSN=${{ vars.SENTRY_DSN_WEB }}
             VITE_RELEASE=${{ env.SHA }}
+            VITE_CONTACT_WHATSAPP=${{ vars.CONTACT_WHATSAPP }}
           tags: ghcr.io/diegowritescode/zyrcle-web:${{ env.SHA }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha,scope=web

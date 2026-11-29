@@ -5,7 +5,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { lazy, Suspense } from "react";
 import { Loader2 } from "lucide-react";
 import { WalletProvider } from "@/wallet/WalletProvider";
-import Index from "./pages/Index";
+import Landing from "./landing/Landing";
 
 // The landing page loads first; the rest (charts, QR scanner, QR drawing) load when visited.
 const Sites = lazy(() => import("./pages/Sites"));
@@ -37,7 +37,7 @@ const App = () => (
         <BrowserRouter>
           <Suspense fallback={<PageLoading />}>
             <Routes>
-              <Route path="/" element={<Index />} />
+              <Route path="/" element={<Landing />} />
               <Route path="/sites" element={<Sites />} />
               <Route path="/console" element={<Console />} />
               <Route path="/center" element={<CenterPortal />} />

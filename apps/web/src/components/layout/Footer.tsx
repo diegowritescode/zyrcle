@@ -3,6 +3,7 @@ import { BookOpen, ChevronUp, Coins, Github, Landmark, Network } from "lucide-re
 import { Button } from "@/components/ui/button";
 import { CHAIN_ID, REPO_URL, TREASURY_ADDRESS, docUrl } from "@/lib/config";
 import { shortHex } from "@zyrcle/client";
+import { BrandLogo } from "@/components/brand/Logo";
 
 const PLATFORM = [
     { to: "/recycling", label: "Reciclar" },
@@ -49,8 +50,7 @@ export function Footer() {
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-10">
                     <div className="space-y-5">
                         <div className="flex items-center space-x-2">
-                            <img src="/favicon.svg" alt="Zyrcle" className="h-12 w-12" />
-                            <span className="text-xl font-bold text-eco-forest">ZYRCLE</span>
+                            <BrandLogo size="lg" />
                         </div>
                         <p className="text-eco-forest/80 max-w-xs leading-relaxed">
                             Reciclaje trazable con contenedores IoT y una blockchain propia en Avalanche: cada kilo verificado,
@@ -142,7 +142,7 @@ export function Footer() {
                 <div className="pt-8 mt-8 border-t border-eco-emerald/20">
                     <div className="flex flex-col md:flex-row justify-between items-center gap-4 text-eco-forest/60">
                         <p>
-                            © {new Date().getFullYear()} ZYRCLE. Código público en GitHub.{" "}
+                            © {new Date().getFullYear()} Zyrcle. Código público en GitHub.{" "}
                             <Link to="/privacidad" className="underline hover:text-eco-forest">Tratamiento de datos</Link>
                             {" · "}
                             <Link to="/terminos" className="underline hover:text-eco-forest">Términos</Link>
