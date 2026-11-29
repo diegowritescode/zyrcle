@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ease, onStory, startStory, story } from "./story";
 import { CampusLabels, PhoneOverlay, ScrollCue } from "./ui/Overlays";
-import { Audiences, Footer, Logo, Pilot, Proof, Split, Status } from "./ui/Sections";
+import { Cycle } from "./cycle/Cycle";
+import { Footer, Logo } from "./ui/Sections";
 import { Words } from "./ui/Words";
 
 const Scene = lazy(() => import("./scene/Scene").then((m) => ({ default: m.Scene })));
@@ -64,11 +65,22 @@ export default function Landing() {
     });
   }, []);
   useEffect(() => {
-    // Over the light 3D scene the bar keeps fixed light colors; over the bands it follows the theme.
+    // Over the light 3D scene the bar keeps fixed light colors; over the scenes below it follows
+    // the theme, and over the dark scenes it turns light on dark.
     const nav = document.querySelector<HTMLElement>(".nav");
     const solid = document.querySelector<HTMLElement>(".solid");
+    const tones = Array.from(document.querySelectorAll<HTMLElement>(".cycle [data-tone]"));
     const check = () => {
-      if (nav && solid) nav.dataset.over = solid.getBoundingClientRect().top <= 64 ? "solid" : "scene";
+      if (!nav || !solid) return;
+      if (solid.getBoundingClientRect().top > 64) {
+        nav.dataset.over = "scene";
+        return;
+      }
+      const under = tones.find((el) => {
+        const r = el.getBoundingClientRect();
+        return r.top <= 40 && r.bottom > 40;
+      });
+      nav.dataset.over = under && under.dataset.tone !== "sage" ? "dark" : "solid";
     };
     check();
     window.addEventListener("scroll", check, { passive: true });
@@ -186,11 +198,7 @@ export default function Landing() {
         <CampusLabels />
 
         <div className="solid">
-          <Split />
-          <Audiences />
-          <Proof />
-          <Status />
-          <Pilot />
+          <Cycle />
           <Footer />
         </div>
       </main>

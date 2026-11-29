@@ -1,0 +1,273 @@
+/* The scenes below the 3D story (cycle/). Scoped under .landing like the rest of the landing. */
+.landing .cycle { position: relative; z-index: 2; }
+
+/* The pilot is the one dark scene, at the very end. */
+.landing .tone-forest {
+  --ink: #eef5ea;
+  --ink-soft: #c9dbc6;
+  --muted: #8fae95;
+  --line: rgba(238, 245, 234, 0.16);
+  --accent-ink: #a3e635;
+  color: var(--ink);
+}
+.landing .tone-sage { --accent-ink: var(--forest); color: var(--ink); }
+.landing .tone-forest .eyebrow { color: #a3e635; }
+
+/* A pinned scene. */
+.landing .rs { position: relative; height: calc(var(--len) * 100vh); height: calc(var(--len) * 100svh); }
+.landing .rs-pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+.landing .rs-stage { position: absolute; inset: 0; }
+.landing .rs-art { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.landing .rs.still { height: auto; }
+.landing .rs.still .rs-pin { position: relative; height: auto; overflow: visible; }
+.landing .rs.still .rs-stage { position: relative; inset: auto; min-height: 100svh; }
+.landing .anchor { display: block; }
+
+.landing .rs-copy {
+  position: absolute;
+  z-index: 2;
+  top: 104px;
+  bottom: 44px;
+  left: max(var(--gutter-l), calc((100vw - 1240px) / 2 + 24px));
+  width: min(40vw, 470px);
+  display: flex;
+  flex-direction: column;
+}
+.landing .rs-title { font-size: clamp(2.3rem, 1.1rem + 3.3vw, 4.1rem); line-height: 0.98; letter-spacing: -0.04em; font-weight: 800; }
+.landing .rs-title .w { display: inline-block; }
+.landing .rs-title .accent { color: var(--accent-ink); }
+.landing .rs-lede { margin-top: 1rem; font-size: 1.08rem; line-height: 1.5; color: var(--ink-soft); max-width: 30em; }
+
+.landing .rs-steps { margin-top: auto; position: relative; min-height: 15.5rem; }
+.landing .rs-dots { display: flex; gap: 6px; margin-bottom: 14px; }
+.landing .rs-dots span { width: 18px; height: 3px; border-radius: 3px; background: var(--line); transition: width 0.35s ease, background 0.35s ease; }
+.landing .rs-dots span.past { background: color-mix(in srgb, var(--forest) 55%, transparent); }
+.landing .rs-dots span.on { width: 40px; background: var(--lime); }
+.landing .rs-count { display: block; font-family: var(--font-mono); font-size: 0.74rem; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 6px; }
+.landing .rs-step h3 { font-size: clamp(1.45rem, 1rem + 1vw, 1.9rem); line-height: 1.08; letter-spacing: -0.025em; font-weight: 750; }
+.landing .rs-tag {
+  display: inline-block;
+  margin: 10px 0 12px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  background: color-mix(in srgb, var(--lime) 22%, transparent);
+  color: var(--lime-ink);
+}
+.landing .rs-body { font-size: 1.04rem; line-height: 1.58; color: var(--ink-soft); max-width: 31em; }
+.landing .rs-body .link { display: inline-block; margin-top: 0.8rem; font-weight: 600; color: var(--forest); text-underline-offset: 4px; }
+.landing .rs-steps.all { min-height: 0; display: grid; gap: 1.6rem; margin-top: 2rem; }
+
+/* Reparto: the ring, its arcs and the deposits. */
+.landing .ring-track { fill: none; stroke: color-mix(in srgb, var(--line) 55%, transparent); }
+.landing .ring-orbit { fill: none; stroke: var(--line); stroke-width: 1.2; stroke-dasharray: 2 8; transform-box: view-box; animation: cy-spin 80s linear infinite; }
+.landing .ring-whole { stroke: #1e4d22; stroke-linecap: butt; }
+.landing .dot { fill: #2c6e31; }
+.landing .dot.mine { fill: #84cc16; }
+.landing .dot-halo { fill: none; stroke: #84cc16; stroke-width: 2; }
+.landing .ring-center, .landing .share-label, .landing .share-legend, .landing .mine-label, .landing .time-center, .landing .time-label { position: absolute; z-index: 1; pointer-events: none; }
+.landing .ring-center .anchor { transform: translate(-50%, -50%); }
+.landing .ring-center-in { display: flex; flex-direction: column; align-items: center; text-align: center; white-space: nowrap; }
+.landing .ring-cap { font-family: var(--font-mono); font-size: 0.74rem; letter-spacing: 0.04em; color: var(--muted); }
+.landing .ring-n { margin: 2px 0 4px; font-family: var(--font-display); font-weight: 800; font-size: clamp(2.2rem, 1.2rem + 2.8vw, 3.8rem); line-height: 1; letter-spacing: -0.045em; }
+.landing .share-label .anchor { display: flex; flex-direction: column; white-space: nowrap; }
+.landing .share-label.right .anchor { transform: translate(0, -50%); }
+.landing .share-label.left .anchor { transform: translate(-100%, -50%); align-items: flex-end; text-align: right; }
+.landing .share-pct { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.5rem, 1rem + 1.3vw, 2.2rem); line-height: 1; letter-spacing: -0.04em; }
+.landing .share-sub { margin-top: 5px; display: flex; flex-direction: column; gap: 1px; font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); }
+.landing .share-money { color: var(--ink); font-weight: 600; }
+.landing .share-legend { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.landing .share-legend i { width: 9px; height: 9px; border-radius: 50%; flex: none; align-self: center; }
+.landing .share-legend i { align-self: flex-start; margin-top: 6px; }
+.landing .share-legend-text { display: flex; flex-direction: column; }
+.landing .share-legend-top { display: flex; align-items: baseline; gap: 6px; }
+.landing .share-legend .share-pct { font-size: 1.05rem; }
+.landing .share-legend .share-money { font-family: var(--font-mono); font-size: 0.72rem; }
+.landing .share-who { font-family: var(--font-mono); font-size: 0.62rem; color: var(--muted); }
+.landing .mine-label .anchor { display: flex; flex-direction: column; padding: 8px 14px 9px; border-radius: 14px; background: var(--surface); box-shadow: 0 0 0 1.5px #84cc16, 0 10px 24px -14px rgba(16, 33, 23, 0.4); }
+.landing .mine-label.right .anchor { transform: translate(0, -50%); }
+.landing .mine-label.left .anchor { transform: translate(-100%, -50%); }
+.landing .mine-who { font-family: var(--font-mono); font-size: 0.72rem; color: var(--lime-ink); }
+.landing .mine-n { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.5rem, 1rem + 1.2vw, 2.1rem); line-height: 1; letter-spacing: -0.04em; color: #3d5f07; }
+
+/* Para quién: the turning cycle. */
+.landing .cycle-track { fill: none; stroke: var(--line); stroke-width: 2; }
+.landing .cycle-flow { fill: none; stroke: #2c6e31; stroke-width: 3; stroke-linecap: round; opacity: 0.85; }
+.landing .cycle-chev { fill: none; stroke: #2c6e31; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.landing .cycle-comet-wrap { transform-box: view-box; animation: cy-spin 5.5s linear infinite; }
+.landing .cycle-comet { fill: none; stroke: #84cc16; stroke-width: 7; stroke-linecap: round; }
+.landing .cycle-mark path { stroke: color-mix(in srgb, var(--forest) 22%, transparent); }
+.landing .cycle-mark circle { fill: color-mix(in srgb, #84cc16 45%, transparent); }
+.landing .cycle-node { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; }
+.landing .cycle-node .anchor { transform: translate(-50%, -39px); }
+.landing .cycle-node-in { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.landing .cycle-bubble {
+  display: grid;
+  place-items: center;
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.45rem;
+  letter-spacing: -0.03em;
+  color: color-mix(in srgb, #102117 calc(var(--on) * 100%), #2c6e31);
+  background: color-mix(in srgb, #84cc16 calc(var(--on) * 100%), var(--surface));
+  box-shadow: 0 0 0 2px color-mix(in srgb, #84cc16 calc(var(--on) * 100%), #2c6e31), 0 12px 26px -16px rgba(16, 33, 23, 0.55);
+}
+.landing .cycle-name { font-weight: 700; font-size: 1rem; white-space: nowrap; text-align: center; }
+
+/* Verificable: the certificate and its seal. */
+.landing .cert-wrap { position: absolute; z-index: 1; top: 50%; left: calc(max(var(--gutter-l), (100vw - 1240px) / 2 + 24px) + min(40vw, 470px) + 6vw); right: max(var(--gutter-r), calc((100vw - 1240px) / 2 + 24px)); transform: translateY(-46%); }
+.landing .cert {
+  position: relative;
+  max-width: 600px;
+  margin-left: auto;
+  padding: 30px 32px 28px;
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 30px 60px -36px rgba(16, 33, 23, 0.45), 0 0 0 1px var(--line);
+}
+.landing .cert-head { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 14px; margin-bottom: 6px; border-bottom: 1px dashed var(--line); }
+.landing .cert-kicker { font-family: var(--font-display); font-weight: 800; font-size: 1.4rem; letter-spacing: -0.02em; }
+.landing .cert-ex { font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); margin-right: 120px; }
+.landing .cert-block { padding: 14px 0; border-bottom: 1px dashed var(--line); }
+.landing .cert-block:last-of-type { border-bottom: 0; padding-bottom: 0; }
+.landing .cert-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 1.05rem; }
+.landing .cert-rows li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.landing .cert-mark { font-family: var(--font-mono); font-weight: 700; }
+.landing .cert-rows .ok .cert-mark { color: #4d7c0f; }
+.landing .cert-rows .no { color: var(--muted); }
+.landing .cert-rows .no .cert-mark, .landing .cert-rows em { color: #b45a3c; }
+.landing .cert-rows em { font-style: normal; font-family: var(--font-mono); font-size: 0.74rem; }
+.landing .cert-strike { position: relative; }
+.landing .cert-strike i { position: absolute; left: 0; right: 0; top: 56%; height: 1.5px; background: currentColor; transform-origin: left center; }
+.landing .cert-seeds { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.landing .cert-seed {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid #2c6e31;
+  background: color-mix(in srgb, #84cc16 calc(var(--on, 0) * 100%), transparent);
+  border-color: color-mix(in srgb, #4d7c0f calc(var(--on, 0) * 100%), color-mix(in srgb, #2c6e31 45%, transparent));
+}
+.landing .cert-twice { display: inline-flex; gap: 6px; align-items: center; margin-left: 6px; font-family: var(--font-mono); font-size: 0.72rem; color: #b45a3c; }
+.landing .cert-seed.dup { border-color: #b45a3c; position: relative; background: transparent; }
+.landing .cert-seed.dup::after { content: ""; position: absolute; left: -3px; right: -3px; top: 50%; height: 1.5px; background: #b45a3c; transform: rotate(-35deg); }
+.landing .cert-co2 { margin-top: 12px; font-size: 0.98rem; color: var(--ink-soft); }
+.landing .cert-co2 b { color: #3d5f07; font-weight: 700; }
+.landing .cert-hash-l { display: block; font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 8px; }
+.landing .cert-hash code { display: block; white-space: pre; font-family: var(--font-mono); font-size: clamp(0.66rem, 0.45rem + 0.42vw, 0.86rem); line-height: 1.7; letter-spacing: 0.03em; color: #9aaa98; transition: color 0.4s ease; }
+.landing .cert-hash code.done { color: #1e4d22; }
+.landing .cert-anchors { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; font-size: 0.86rem; }
+.landing .cert-anchors span { display: inline-flex; align-items: center; gap: 8px; }
+.landing .cert-anchors i { width: 8px; height: 8px; border-radius: 50%; background: #84cc16; }
+.landing .cert-seal { position: absolute; top: -48px; right: -36px; width: 156px; height: 156px; pointer-events: none; }
+.landing .cert-ring { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: -1; }
+.landing .cert-ring svg { position: absolute; overflow: visible; }
+.landing .cert-ring-line { fill: none; stroke: #84cc16; stroke-width: 3; }
+.landing .cert-ring-track { fill: none; stroke: color-mix(in srgb, var(--line) 70%, transparent); stroke-width: 3; }
+.landing .cert-seal svg { width: 100%; height: 100%; overflow: visible; }
+.landing .cert-ripple { position: absolute; inset: 0; border-radius: 50%; border: 2px solid #84cc16; }
+.landing .seal-ring { fill: #1e4d22; }
+.landing .seal-inner { fill: none; stroke: rgba(238, 245, 234, 0.35); stroke-width: 1; }
+.landing .seal-text { fill: #eef5ea; font-family: var(--font-mono); font-size: 8.6px; letter-spacing: 1.6px; }
+.landing .seal-z { stroke: #eef5ea; }
+.landing .seal-dot { fill: #a3e635; }
+
+/* CO2e factors. */
+.landing .rs-band { position: relative; padding-block: clamp(3.5rem, 2.5rem + 5vw, 7rem); }
+.landing .co2 { margin: 0 auto; max-width: 860px; }
+.landing .co2 figcaption { display: grid; gap: 4px; margin-bottom: 1.8rem; }
+.landing .co2 figcaption b { font-family: var(--font-display); font-size: clamp(1.5rem, 1rem + 1.3vw, 2.2rem); letter-spacing: -0.03em; font-weight: 800; }
+.landing .co2 figcaption span { font-family: var(--font-mono); font-size: 0.76rem; color: var(--muted); }
+.landing .co2 ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; }
+.landing .co2 li { display: grid; grid-template-columns: 9.5rem 1fr 5.5rem; gap: 16px; align-items: center; }
+.landing .co2-m { font-size: 0.98rem; }
+.landing .co2-track { position: relative; height: 14px; display: flex; align-items: center; margin-right: 10px; border-radius: 999px; background: color-mix(in srgb, var(--line) 45%, transparent); }
+.landing .co2-bar { position: relative; display: block; height: 14px; border-radius: 999px; background: linear-gradient(90deg, #2c6e31, #84cc16); }
+.landing .co2-bar::after { content: ""; position: absolute; right: 3px; top: 3px; width: 8px; height: 8px; border-radius: 50%; background: #f3f8ef; }
+.landing .co2-v { text-align: right; font-family: var(--font-mono); font-size: 0.86rem; color: var(--ink-soft); }
+.landing .co2-note { margin-top: 1.8rem; color: var(--muted); font-size: 0.94rem; max-width: 40em; }
+
+/* Estado: the ring as a timeline. */
+.landing .time-track { fill: none; stroke: color-mix(in srgb, var(--line) 60%, transparent); }
+.landing .time-fill { stroke: #2c6e31; }
+.landing .time-next { stroke: #4d7c0f; }
+.landing .time-dot { fill: #1e4d22; stroke: var(--bg); stroke-width: 3; }
+.landing .time-dot.next { fill: var(--bg); stroke: #84cc16; stroke-width: 3; }
+.landing .time-pulse { fill: none; stroke: #84cc16; stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: cy-pulse 2.2s ease-out infinite; }
+.landing .time-center .anchor { transform: translate(-50%, -50%); text-align: center; white-space: nowrap; }
+.landing .time-when { display: block; font-family: var(--font-display); font-weight: 800; font-size: clamp(1.8rem, 1rem + 2vw, 3rem); letter-spacing: -0.04em; }
+.landing .time-when.next { color: #4d7c0f; }
+.landing .time-label { font-family: var(--font-mono); font-size: 0.74rem; color: var(--muted); white-space: nowrap; }
+.landing .time-label.right .anchor { transform: translate(0, -50%); }
+.landing .time-label.left .anchor { transform: translate(-100%, -50%); }
+.landing .time-label.top .anchor { transform: translate(-50%, -100%); }
+
+@keyframes cy-spin { to { transform: rotate(360deg); } }
+@keyframes cy-pulse { from { transform: scale(1); opacity: 0.9; } to { transform: scale(2.4); opacity: 0; } }
+
+/* Piloto: the ring closes into the mark. */
+.landing .pilot-stage { display: flex; align-items: center; }
+.landing .pilot-mark { position: absolute; right: max(-4vw, calc((100vw - 1240px) / 2 - 40px)); top: 50%; width: min(56vw, 84vh); transform: translateY(-50%); overflow: visible; }
+.landing .mark-ghost { stroke: rgba(163, 230, 53, 0.07); }
+.landing .mark-draw { stroke: #a3e635; }
+.landing .mark-dot { fill: #a3e635; }
+.landing .mark-halo { fill: none; stroke: #a3e635; stroke-width: 0.6; }
+.landing .pilot-copy { position: relative; z-index: 2; margin-left: max(var(--gutter-l), calc((100vw - 1240px) / 2 + 24px)); max-width: min(560px, 48vw); }
+.landing .pilot-copy .rs-title { font-size: clamp(2.6rem, 1.2rem + 4vw, 5rem); }
+.landing .pilot-copy .pilot-text { margin-top: 1.4rem; font-size: 1.18rem; line-height: 1.55; color: var(--ink-soft); }
+.landing .pilot-scene .btn.primary { background: #a3e635; color: #102117; box-shadow: none; }
+.landing .pilot-scene .btn.primary:hover { background: #bef264; }
+.landing .pilot-scene .btn.ghost { background: transparent; color: #eef5ea; border-color: rgba(238, 245, 234, 0.4); }
+.landing .pilot-scene .btn.ghost:hover { border-color: #eef5ea; }
+
+/* Phones and narrow windows: the text above and below, the drawing between. */
+@media (max-width: 859px) {
+  .landing .rs-copy { left: var(--gutter-l); right: var(--gutter-r); width: auto; top: 78px; bottom: 18px; }
+  .landing .rs-title { font-size: clamp(1.85rem, 6.8vw, 2.5rem); }
+  .landing .rs-copy .eyebrow { margin-bottom: 0.6rem; }
+  .landing .rs-copy .rs-lede { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .landing .rs-steps { min-height: 0; }
+  .landing .rs-dots { margin-bottom: 8px; }
+  .landing .rs-step h3 { font-size: 1.32rem; }
+  .landing .rs-tag { margin: 6px 0 8px; font-size: 0.74rem; }
+  .landing .rs-body { font-size: 0.95rem; line-height: 1.5; }
+  .landing .rs-count { display: none; }
+  .landing .ring-n { font-size: 1.9rem; }
+  .landing .ring-cap { font-size: 0.6rem; }
+  .landing .mine-label .anchor { padding: 6px 10px; }
+  .landing .mine-n { font-size: 1.3rem; }
+  .landing .cycle-bubble { width: 52px; height: 52px; font-size: 1rem; }
+  .landing .cycle-node .anchor { transform: translate(-50%, -26px); }
+  .landing .cycle-name { font-size: 0.78rem; }
+  .landing .cert-wrap { left: var(--gutter-l); right: var(--gutter-r); top: 47%; transform: translateY(-50%); }
+  .landing .cert { padding: 16px 16px 14px; border-radius: 18px; }
+  .landing .cert-kicker { font-size: 1rem; }
+  .landing .cert-rows { font-size: 0.9rem; }
+  .landing .cert-seal { width: 92px; height: 92px; top: -30px; right: -10px; }
+  .landing .cert-ex { margin-right: 70px; }
+  .landing .time-when { font-size: 1.5rem; }
+  .landing .co2 li { grid-template-columns: 6.6rem 1fr 4.4rem; gap: 10px; }
+  .landing .co2-m { font-size: 0.86rem; }
+  .landing .pilot-stage { align-items: flex-start; padding-top: 108px; }
+  .landing .pilot-mark { width: 118vw; right: -38vw; top: auto; bottom: -8vh; transform: none; opacity: 0.55; }
+  .landing .pilot-copy { max-width: none; margin-right: var(--gutter-r); }
+  .landing .pilot-copy .actions { flex-direction: column; align-items: stretch; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing .ring-orbit, .landing .cycle-comet-wrap, .landing .time-pulse { animation: none; }
+}
+
+/* Dark theme: the greens that read on a dark background. */
+@media (prefers-color-scheme: dark) {
+  .landing:not([data-theme="light"]) .ring-whole, .landing:not([data-theme="light"]) .time-fill { stroke: #5fae3c; }
+  .landing:not([data-theme="light"]) .dot, .landing:not([data-theme="light"]) .time-dot { fill: #6fb64a; }
+  .landing:not([data-theme="light"]) .cycle-flow, .landing:not([data-theme="light"]) .cycle-chev { stroke: #8fd19a; }
+  .landing:not([data-theme="light"]) .mine-n, .landing:not([data-theme="light"]) .cert-co2 b { color: #c7f07a; }
+  .landing:not([data-theme="light"]) .cert-hash code.done { color: #a3e635; }
+  .landing:not([data-theme="light"]) .seal-ring { fill: #2c6e31; }
+}
