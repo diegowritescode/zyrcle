@@ -6,7 +6,7 @@ who are new to the codebase.
 
 The code is the source of truth: [`models/`][models] and the migrations in
 [`migrations/versions/`][versions]. If this document and the code disagree, the code wins, and this
-document needs a fix. This document describes the schema at migration `0018`: 38 tables, plus
+document needs a fix. This document describes the schema at migration `0019`: 40 tables, plus
 Alembic's own.
 
 ## Contents
@@ -386,6 +386,10 @@ erDiagram
     collection_center |o--o{ site : "sells to"
     collection_center |o--o{ sale : "bought"
     sale |o--o{ ticket_scan : "read from"
+    collection_center ||--o{ center_user : "staff in the portal"
+    collection_center ||--o{ center_purchase : "registered"
+    ticket_scan ||--o| center_purchase : "photo of the ticket"
+    center_purchase |o--o| sale : "accepted as"
     bank_statement ||--|{ bank_line : "movements"
     bank_line |o..o| sale : "matched_id (no FK)"
     bank_line |o..o| redemption_request : "matched_id (no FK)"
@@ -413,6 +417,18 @@ erDiagram
         uuid id PK
         string status
         jsonb reading
+        uuid sale_id FK
+    }
+    center_user {
+        uuid id PK
+        uuid center_id FK
+        string email UK
+    }
+    center_purchase {
+        uuid id PK
+        uuid center_id FK
+        jsonb lines
+        string status
         uuid sale_id FK
     }
     bank_statement {
@@ -962,6 +978,59 @@ What a center pays per kilogram of a material.
 (`PUT /v1/operator/centers/{id}/prices/{material}`).
 **Read by:** `reference_price` in [`centers.py`][centers] (each advance), `center_view`.
 
+#### `center_user`
+
+A person at a collection center who registers its purchases in the portal
+([ADR 0048](adr/0048-center-portal.md)). Signs in with an email code, like operators.
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| `id` | uuid | no | Primary key. |
+| `center_id` | uuid | no | FK → `collection_center.id`. The only center they see. |
+| `email` | varchar(254) | no | Unique, lowercase. |
+| `name` | varchar(200) | no | |
+| `active` | boolean | no | Default true. An inactive account's session ends on the next request. |
+| `added_by` | varchar(254) | no | The operator's email, or `token`. |
+| `last_login_at` | timestamptz | yes | |
+| `created_at` | timestamptz | no | |
+
+- `center_user_email_key` (unique), `ix_center_user_center_id`.
+
+**Written by:** `add_center_user`, `update_center_user` and `login` (`last_login_at`) in
+[`center_portal.py`](../apps/api/src/zyrcle_api/center_portal.py).
+**Read by:** `center_who`, on every portal request.
+
+#### `center_purchase`
+
+A purchase a center registered in the portal: a draft until an operator accepts it, which records
+the sale, or rejects it with a reason.
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| `id` | uuid | no | Primary key. |
+| `center_id` | uuid | no | FK → `collection_center.id`. |
+| `submitted_by` | varchar(254) | no | The staff member's email. |
+| `ticket_ref` | varchar(100) | no | The center's ticket number. |
+| `bought_on` | date | no | The day of the purchase, as the center typed it. |
+| `lines` | jsonb | no | `[{bag, buyer_g, amount_cop}]`: the bag code, the weight on the center's scale in grams and the pesos it paid. |
+| `total_cop` | bigint | no | The sum of the lines. |
+| `ticket_scan_id` | uuid | no | FK → `ticket_scan.id`: the photo of the ticket, status `kept`. |
+| `status` | varchar(16) | no | `draft`, `accepted` or `rejected`. |
+| `reason` | text | yes | Why it was rejected; the center sees it. |
+| `reviewed_by` | varchar(254) | yes | The operator who accepted or rejected it. |
+| `reviewed_at` | timestamptz | yes | |
+| `sale_id` | uuid | yes | FK → `sale.id`, unique: the sale its acceptance recorded. |
+| `created_at` | timestamptz | no | |
+
+- `center_purchase_status_valid`, `center_purchase_total_positive`, `center_purchase_sale_id_key`.
+- `center_purchase_center_idx` on `(center_id, created_at)`.
+- A bag is in one open draft at most: `submit_purchase` locks the center's row and checks the
+  codes of every open draft. No index enforces it across centers.
+
+**Written by:** `submit_purchase`, `accept_purchase` and `reject_purchase` in
+[`center_portal.py`](../apps/api/src/zyrcle_api/center_portal.py).
+**Read by:** the same module (the center's history, the operator's queue, the bags offered).
+
 ### 3.3c Ticket scans
 
 Reading the scale ticket from a photo is described in [ADR 0038][adr-0038].
@@ -976,12 +1045,12 @@ A photo of a scale ticket and what the model read from it, kept for audit.
 | `image` | bytea | no | The photo, at most 5 MB (checked by the API). The browser sends it shrunk to 1600 pixels. |
 | `media_type` | varchar(32) | no | `image/jpeg`, `image/png` or `image/webp` (checked by the API). |
 | `image_sha256` | varchar(64) | no | sha256 of the photo, hex. |
-| `status` | varchar(16) | no | `read` or `failed`, set once. |
+| `status` | varchar(16) | no | `read` or `failed`, set once; `kept` for a photo stored without reading it, as a center sends with its purchase ([ADR 0048](adr/0048-center-portal.md)). |
 | `model` | varchar(64) | yes | The model that answered, for example `claude-opus-5-5`. |
 | `request_id` | varchar(100) | yes | The API request id, to trace the call. |
 | `reading` | jsonb | yes | The structured output: `readable`, `center_name`, `ticket_ref`, `date`, `lines` (`material`, `label`, `kg`, `cop_per_kg`, `amount_cop`), `total_cop`, `notes`. Null when the reading failed. |
 | `error` | text | yes | Why the reading failed. |
-| `created_by` | varchar(254) | no | The operator who sent the photo. |
+| `created_by` | varchar(254) | no | The operator who sent the photo, or the center staff member. |
 | `sale_id` | uuid | yes | FK → `sale.id`: the sale recorded from this scan. Set once. |
 | `created_at` | timestamptz | no | Default `now()`. |
 
@@ -1541,29 +1610,33 @@ code. The shared operator token used by scripts and tests is not a row; it acts 
 
 #### `operator_code`
 
-A sign-in code sent to an operator's email. Codes are keyed by the address, not by the operator, so
-an address that belongs to nobody is limited and answered exactly like one that does.
+A sign-in code sent to an operator's email, or to a collection center's staff. Codes are keyed by
+the address, not by the account, so an address that belongs to nobody is limited and answered
+exactly like one that does.
 
 | Column | Type | Null | Meaning |
 |---|---|---|---|
 | `id` | uuid | no | Primary key. |
+| `audience` | varchar(16) | no | `operator` (default) or `center` ([ADR 0048](adr/0048-center-portal.md)). A code only opens its own door. |
 | `email` | varchar(254) | no | The address, lowercase. No foreign key. |
-| `code_hash` | varchar(64) | no | HMAC-SHA256, hex, keyed with `settings.jwt_secret`, over `operator\|email\|code`. |
+| `code_hash` | varchar(64) | no | HMAC-SHA256, hex, keyed with `settings.jwt_secret`, over `audience\|email\|code`. |
 | `attempts` | integer | no | Default 0. Wrong guesses. |
 | `expires_at` | timestamptz | no | 10 minutes after it was issued. |
 | `used_at` | timestamptz | yes | Set when the code is consumed, replaced, or burned by the fifth wrong guess. |
 | `created_at` | timestamptz | no | |
 
-- `operator_code_lookup_idx` on `(email, created_at)`: the rate limits (one code per minute and
-  ten per day per address) and the lookup of the latest code.
+- `operator_code_lookup_idx` on `(audience, email, created_at)`: the rate limits (one code per
+  minute and ten per day per address and audience) and the lookup of the latest code.
+- `operator_code_audience_valid`.
 
-**Written by:** `request_code` and `login` in [`operator_auth.py`][operator-auth]. An email is
-enqueued only for an active operator's address.
+**Written by:** `issue_login_code` and `take_login_code` in [`operator_auth.py`][operator-auth],
+for the console's and the portal's sign-in. An email is enqueued only for an active account's
+address.
 
 ### 3.8 `alembic_version`
 
 Alembic's own bookkeeping table. One row, `version_num varchar(32)`, holds the current revision
-(`0018`).
+(`0019`).
 
 ## 4. State machines
 

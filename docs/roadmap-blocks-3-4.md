@@ -242,7 +242,7 @@ change was built on the Mac and installed on Diego's phone the same day, and the
 
 > M18 and M19 built on 2026-11-24 and deployed on 2026-11-26 (commit `72a875b`). M20 and M21 built
 > and deployed on 2026-11-27 (commit `67684e3`). M23 built and deployed on 2026-11-27 (commit
-> `47e7fee`). M22 planned.
+> `47e7fee`). M22 built on 2026-11-29, not deployed yet.
 
 ### M18. Participant
 - **Each deposit, step by step:** deposited, verified, collected, sold, paid, with the date and the
@@ -309,6 +309,14 @@ change was built on the Mac and installed on Diego's phone the same day, and the
   with the bag codes, weights, prices and the ticket photo, which becomes a sale draft. The operator
   only matches it with the bank. The center sees its history.
 - **Needs:** a collection center willing to use it.
+- **Built** (2026-11-29, [ADR 0048](adr/0048-center-portal.md), proposed): Diego asked to start it
+  before a real center exists ("empecemos con lo del m22"), so it was built and tested with test
+  centers. The staff sign in at `/center` by email code, see the sealed bags of the sites that sell
+  to their center (code and material, never Zyrcle's weight), and send a purchase with the weight on
+  their scale, the pesos paid and a photo of the ticket. It is a draft: the console shows it beside
+  Zyrcle's weights, and the operator accepts it, which records the sale as the form would, or
+  returns it with a reason. The center sees each purchase until it is paid. Migration `0019`. The
+  first real center may ask for changes.
 
 ### M23. Release
 - **What:** a new Android build with blocks 3 and 4, installed by Diego. Then the deprecated
