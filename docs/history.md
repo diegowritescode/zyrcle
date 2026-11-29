@@ -311,6 +311,11 @@ socket that the image's temporary init server already answers, before the databa
 waits over TCP and removes its container when it fails. With Diego's approval ("si, programa el
 cron y sube todo a main") the daily copy runs from cron at 03:40 UTC.
 
+Diego then confirmed [ADR 0047](adr/0047-node-26.md) and asked for the move to Node 26 to be
+merged and deployed ("confirmo el adr 0047, une la #6 y despliega"). Pull request #6 went to
+`main` as `da7343f` after its nine CI jobs passed, and production ran it from 02:57 UTC, with a
+backup first and no migration. The same deploy brought the fixed `backup.sh --check` to the server.
+
 ## Where the old things are
 
 | What | Where |
