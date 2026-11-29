@@ -222,7 +222,8 @@ cd ../web && npm ci && cp .env.example .env && npm run dev
 ### 3.3 Tests and CI
 
 CI runs on GitHub-hosted Ubuntu runners (`ubuntu-latest`, except the end-to-end job on
-`ubuntu-24.04`, because Playwright 1.57 has no Chromium build for the newer image) with Python 3.13
+`ubuntu-24.04`, because Playwright 1.57 had no Chromium build for the newer image; not checked
+again with 1.65) with Python 3.13
 and Node 26 ([ADR 0047](adr/0047-node-26.md)). The `api` and `e2e` jobs start services:
 
 - **Postgres** `postgres:17-alpine` as a job service on port 5432 (user, password and database
