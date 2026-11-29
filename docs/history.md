@@ -293,8 +293,10 @@ skips those version jumps ([ADR 0032](adr/0032-deploys-pinned-recorded-and-backe
 amendment). #4, which moved Postgres from 17 to 19, was closed the same way: a new major version
 needs the database dumped and restored, so Dependabot skips those too. Under the new rules
 Dependabot opened #5 at once, with only nginx from 1.29 to 1.31; it passed all nine CI jobs and
-was merged with Diego's approval. Production did not change; the new nginx goes out with the next
-deploy.
+was merged with Diego's approval. With his approval ("si, despliega 66f3f00 a producción") the
+images of `66f3f00` went to production on 2026-11-29 at 00:43 UTC, with a backup first and no
+migration: the web app is served by nginx 1.31.7, every page and security header answered as
+before, and the four demo containers came back online.
 
 ## Where the old things are
 
