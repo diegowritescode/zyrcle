@@ -1,9 +1,10 @@
 # ADR 0050: Participants sign in on the web with an emailed code; the key stays the account's owner
 
-- Status: proposed (2026-11-29)
+- Status: accepted (2026-11-29)
 - Decided by: Diego asked whether a sign-in and sign-up made sense for a crypto product, and chose
   the emailed code when offered a password-free option, no web sign-in at all, or email and
-  password. Claude designed the rules below.
+  password. Claude designed the rules below. Diego confirmed them on 2026-11-29:
+  "confirmo las adr 0049 y 0050, sube la rama con su PR".
 
 ## Context
 A participant is the owner of a smart account, and the account obeys a key

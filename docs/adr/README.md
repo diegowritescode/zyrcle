@@ -74,8 +74,8 @@ code format. If a number in the code changes how money, weight or trust is handl
 | [0046](0046-host-monthly-report-goals-and-rankings.md) | Hosts get a monthly certificate without asking, goals per site, and ranking figures | accepted 2026-11-27 | Claude (block 4, M20); Diego confirmed it |
 | [0047](0047-node-26.md) | The web image and CI move to Node 26 | accepted 2026-11-29 | Diego asked for it; Claude prepared it; Diego confirmed it |
 | [0048](0048-center-portal.md) | Collection centers register their purchases as drafts the operator accepts | accepted 2026-11-29 | Claude (block 4, M22), at Diego's request; Diego confirmed it |
-| [0049](0049-new-landing-and-brand.md) | A new landing at the root, and a new mark and type across the platform | proposed 2026-11-29 | Diego asked for the landing, the logo and the type and chose them; Claude designed them |
-| [0050](0050-participants-sign-in-on-the-web-with-an-emailed-code.md) | Participants sign in on the web with an emailed code; the key stays the account's owner | proposed 2026-11-29 | Diego chose the emailed code; Claude designed the rules |
+| [0049](0049-new-landing-and-brand.md) | A new landing at the root, and a new mark and type across the platform | accepted 2026-11-29 | Diego asked for the landing, the logo and the type and chose them; Claude designed them; Diego confirmed it |
+| [0050](0050-participants-sign-in-on-the-web-with-an-emailed-code.md) | Participants sign in on the web with an emailed code; the key stays the account's owner | accepted 2026-11-29 | Diego chose the emailed code; Claude designed the rules; Diego confirmed it |
 
 Records 0016 to 0024 describe decisions taken before this log existed. They were written on
 2026-11-22 from the code, the commit history and the conversations, and keep the date each decision

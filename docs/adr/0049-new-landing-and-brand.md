@@ -1,13 +1,14 @@
 # ADR 0049: A new landing at the root, and a new mark and type across the platform
 
-- Status: proposed (2026-11-29)
+- Status: accepted (2026-11-29)
 - Decided by: Diego. He asked for a new landing with a 3D scroll story, reviewed it as a separate
   page and asked on 2026-11-29 to make it the official one, replacing the hackathon home ("quiero
   que esta sea la landing oficial... reemplaza la actual"). He also asked for a new logo, chose
   the proposal, and asked to carry it and the type to the whole platform, the APK included
   ("quiero que lo cambies para toda la plataforma, la apk, y todo, con el nuevo logotipo y
   fuentes"). He chose to keep the app on the same domain. Claude designed the landing, the mark
-  and the rules below.
+  and the rules below. Diego confirmed them on 2026-11-29:
+  "confirmo las adr 0049 y 0050, sube la rama con su PR".
 
 ## Context
 [ADR 0018](0018-keep-the-hackathon-design.md) kept the hackathon's look: the eco palette, the
