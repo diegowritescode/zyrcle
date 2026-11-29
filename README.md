@@ -82,7 +82,7 @@ forge soldeer install && forge test
 ```
 
 Every party's journey in a browser, against the whole system started from the checkout (needs the
-broker and Postgres above, Foundry, Node 22 and Google Chrome): see [e2e/README.md](e2e/README.md).
+broker and Postgres above, Foundry, Node 24 or later and Google Chrome): see [e2e/README.md](e2e/README.md).
 
 ```bash
 (cd apps/web && npm ci) && (cd apps/mobile && npm ci) && (cd e2e && npm ci)

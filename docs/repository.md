@@ -104,7 +104,7 @@ body explaining why, and the ADR it implements. Images are tagged with the full 
 
 ## Run it locally
 
-Prerequisites: Docker, Python 3.13, Node 22 or later (CI uses 22), Foundry (anvil, forge), and
+Prerequisites: Docker, Python 3.13, Node 24 or later (CI and the web image use 26, [ADR 0047](adr/0047-node-26.md)), Foundry (anvil, forge), and
 Google Chrome for the end-to-end journeys.
 
 ```bash

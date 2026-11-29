@@ -1,7 +1,7 @@
 # The Zyrcle web app (the hackathon UI wired to the new API), served by unprivileged nginx on :8080.
 # Build context: the repository root (the app imports packages/client):
 #   docker build -f apps/web/Dockerfile .
-FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS build
+FROM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS build
 WORKDIR /repo/apps/web
 COPY packages/client /repo/packages/client
 COPY apps/web/package.json apps/web/package-lock.json ./

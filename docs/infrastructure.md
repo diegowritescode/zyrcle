@@ -223,7 +223,7 @@ cd ../web && npm ci && cp .env.example .env && npm run dev
 
 CI runs on GitHub-hosted Ubuntu runners (`ubuntu-latest`, except the end-to-end job on
 `ubuntu-24.04`, because Playwright 1.57 has no Chromium build for the newer image) with Python 3.13
-and Node 22. The `api` and `e2e` jobs start services:
+and Node 26 ([ADR 0047](adr/0047-node-26.md)). The `api` and `e2e` jobs start services:
 
 - **Postgres** `postgres:17-alpine` as a job service on port 5432 (user, password and database
   `zyrcle`).
@@ -253,7 +253,7 @@ deploys. [Section 8](#8-cicd) lists every job.
   [ADR 0032](adr/0032-deploys-pinned-recorded-and-backed-up.md)). `ZYRCLE_API_TAG` is still written
   and names the release in error reports.
 - **Third-party images by digest.** `postgres:17-alpine` and `eclipse-mosquitto:2.1.4-alpine` in
-  compose, and the base images `python:3.13-slim`, `node:22-alpine` and
+  compose, and the base images `python:3.13-slim`, `node:26-alpine` and
   `nginxinc/nginx-unprivileged:1.31-alpine`, carry an `@sha256:` digest. Dependabot opens weekly
   pull requests for the Dockerfiles in `apps/api`, `apps/web` and `infra/l1/node` and for
   `deploy/compose.yml`, and monthly ones for GitHub Actions; each runs the whole CI. They do not
@@ -273,7 +273,7 @@ deploys. [Section 8](#8-cicd) lists every job.
   migrations, and runs as user `zyrcle` (UID 10001). Its default command is `zyrcle-api serve
   --host 0.0.0.0 --port 8000`. The same image runs the simulator.
 - **The web image** ([apps/web/Dockerfile](../apps/web/Dockerfile)) builds the Vite app with
-  `node:22-alpine` and serves it with `nginxinc/nginx-unprivileged:1.31-alpine` on port 8080, both
+  `node:26-alpine` and serves it with `nginxinc/nginx-unprivileged:1.31-alpine` on port 8080, both
   pinned by digest. The `VITE_*` values are baked in at build time
   ([section 5.4](#54-web-and-mobile-build-time-settings)).
 
