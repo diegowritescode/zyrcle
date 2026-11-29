@@ -11,6 +11,8 @@ from .account_routes import router as account_router
 from .api import router
 from .bank_routes import router as bank_router
 from .booking_routes import router as booking_router
+from .center_portal import operator_router as center_portal_operator_router
+from .center_portal import router as center_portal_router
 from .center_routes import router as center_router
 from .chain import Chain, load_account_file
 from .collection import CollectionService
@@ -250,6 +252,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(booking_router)
     app.include_router(setup_router)
     app.include_router(center_router)
+    app.include_router(center_portal_router)
+    app.include_router(center_portal_operator_router)
     app.include_router(ticket_router)
     app.include_router(bank_router)
     app.include_router(account_router)

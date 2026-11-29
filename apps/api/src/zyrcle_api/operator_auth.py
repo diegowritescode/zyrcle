@@ -94,9 +94,9 @@ OperatorWho = Annotated[Who, Depends(operator_who)]
 AdminWho = Annotated[Who, Depends(admin_who)]
 
 
-def _hash(settings: Settings, email: str, code: str) -> str:
+def _hash(settings: Settings, audience: str, email: str, code: str) -> str:
     key = settings.jwt_secret.encode()
-    return hmac.new(key, f"operator|{email}|{code}".encode(), hashlib.sha256).hexdigest()
+    return hmac.new(key, f"{audience}|{email}|{code}".encode(), hashlib.sha256).hexdigest()
 
 
 def operator_view(op: OperatorRow) -> dict[str, Any]:
@@ -130,7 +130,7 @@ class OperatorPatch(BaseModel):
     active: bool | None = None
 
 
-def _email(raw: str) -> str:
+def email_or_422(raw: str) -> str:
     try:
         return normalize_email(raw)
     except Exception:
@@ -139,59 +139,68 @@ def _email(raw: str) -> str:
         ) from None
 
 
-@router.post("/login/code", status_code=202)
-async def request_code(body: EmailIn, request: Request) -> dict[str, Any]:
-    """Email a sign-in code. Answers the same whether or not the address is an operator's."""
-    settings: Settings = request.app.state.settings
-    email, now = _email(body.email), utcnow()
-    async with request.app.state.maker() as db:
-        recent = list(
-            await db.scalars(
-                select(OperatorCode.created_at)
-                .where(OperatorCode.email == email, OperatorCode.created_at > now - DAY)
-                .order_by(OperatorCode.created_at.desc())
+async def issue_login_code(
+    db,
+    settings: Settings,
+    *,
+    audience: str,
+    email: str,
+    send_to_this_address: bool,
+    subject: str,
+    paragraphs: list[str],
+    now: datetime,
+) -> dict[str, Any]:
+    """Store a fresh sign-in code for `email` and, when the address belongs to an active account,
+    queue it by email. Limits and answer are the same either way (docs/adr/0014, 0048)."""
+    recent = list(
+        await db.scalars(
+            select(OperatorCode.created_at)
+            .where(
+                OperatorCode.audience == audience,
+                OperatorCode.email == email,
+                OperatorCode.created_at > now - DAY,
             )
+            .order_by(OperatorCode.created_at.desc())
         )
-        if recent and recent[0] > now - RESEND_AFTER:
-            wait = int((recent[0] + RESEND_AFTER - now).total_seconds()) + 1
-            raise HTTPException(
-                429, {"code": "too_soon", "detail": f"wait {wait} seconds for another code"}
-            )
-        if len(recent) >= CODES_PER_DAY:
-            raise HTTPException(429, {"code": "too_many_codes", "detail": "too many codes today"})
-        op = await db.scalar(select(OperatorRow).where(OperatorRow.email == email))
-        await db.execute(
-            update(OperatorCode)
-            .where(OperatorCode.email == email, OperatorCode.used_at.is_(None))
-            .values(used_at=now)
+    )
+    if recent and recent[0] > now - RESEND_AFTER:
+        wait = int((recent[0] + RESEND_AFTER - now).total_seconds()) + 1
+        raise HTTPException(
+            429, {"code": "too_soon", "detail": f"wait {wait} seconds for another code"}
         )
-        code = f"{secrets.randbelow(10**6):06d}"
-        row = OperatorCode(
-            id=uuid.uuid4(),
-            email=email,
-            code_hash=_hash(settings, email, code),
-            expires_at=now + CODE_TTL,
-            created_at=now,
+    if len(recent) >= CODES_PER_DAY:
+        raise HTTPException(429, {"code": "too_many_codes", "detail": "too many codes today"})
+    await db.execute(
+        update(OperatorCode)
+        .where(
+            OperatorCode.audience == audience,
+            OperatorCode.email == email,
+            OperatorCode.used_at.is_(None),
         )
-        db.add(row)
-        # With email off the code is never sent, so it is not written to the outbox either.
-        if op is not None and op.active and settings.email_enabled:
-            title = "Tu código para entrar a la consola de Zyrcle"
-            paragraphs = [
-                "Escribe este código en la consola de operación:",
-                "Vence en 10 minutos. Si no fuiste tú, ignora este correo.",
-            ]
-            await enqueue_email(
-                db,
-                to=email,
-                kind="code_operator",
-                dedupe_key=f"code_operator:{row.id}",
-                subject=title,
-                text=f"{paragraphs[0]} {code}\n\n{paragraphs[1]}",
-                html_body=render_html(title, paragraphs, code),
-                now=now,
-            )
-        await db.commit()
+        .values(used_at=now)
+    )
+    code = f"{secrets.randbelow(10**6):06d}"
+    row = OperatorCode(
+        id=uuid.uuid4(),
+        audience=audience,
+        email=email,
+        code_hash=_hash(settings, audience, email, code),
+        expires_at=now + CODE_TTL,
+        created_at=now,
+    )
+    db.add(row)
+    # With email off the code is never sent, so it is not written to the outbox either.
+    if send_to_this_address and settings.email_enabled:
+        await enqueue_email(
+            db,
+            to=email,
+            kind=f"code_{audience}",
+            dedupe_key=f"code_{audience}:{row.id}",
+            subject=subject,
+            text=f"{paragraphs[0]} {code}\n\n{paragraphs[1]}",
+            html_body=render_html(subject, paragraphs, code),
+            now=now,
+        )
     return {
         "sent_to": mask_email(email),
         "expires_in_s": int(CODE_TTL.total_seconds()),
@@ -199,36 +208,73 @@ async def request_code(body: EmailIn, request: Request) -> dict[str, Any]:
     }
 
 
+async def take_login_code(
+    db, settings: Settings, *, audience: str, email: str, code: str, now: datetime
+) -> bool:
+    """Spend the newest live code for `email` if `code` is it. A wrong guess counts toward the
+    limit and the caller commits either way."""
+    row = await db.scalar(
+        select(OperatorCode)
+        .where(
+            OperatorCode.audience == audience,
+            OperatorCode.email == email,
+            OperatorCode.used_at.is_(None),
+            OperatorCode.expires_at > now,
+        )
+        .order_by(OperatorCode.created_at.desc())
+        .limit(1)
+        .with_for_update()
+    )
+    if row is None:
+        return False
+    if not hmac.compare_digest(row.code_hash, _hash(settings, audience, email, code.strip())):
+        row.attempts += 1
+        if row.attempts >= MAX_ATTEMPTS:
+            row.used_at = now
+        return False
+    row.used_at = now
+    return True
+
+
+WRONG_CODE = {"code": "code_invalid", "detail": "wrong or expired code"}
+
+
+@router.post("/login/code", status_code=202)
+async def request_code(body: EmailIn, request: Request) -> dict[str, Any]:
+    """Email a sign-in code. Answers the same whether or not the address is an operator's."""
+    settings: Settings = request.app.state.settings
+    email, now = email_or_422(body.email), utcnow()
+    async with request.app.state.maker() as db:
+        op = await db.scalar(select(OperatorRow).where(OperatorRow.email == email))
+        sent = await issue_login_code(
+            db,
+            settings,
+            audience="operator",
+            email=email,
+            send_to_this_address=op is not None and op.active,
+            subject="Tu código para entrar a la consola de Zyrcle",
+            paragraphs=[
+                "Escribe este código en la consola de operación:",
+                "Vence en 10 minutos. Si no fuiste tú, ignora este correo.",
+            ],
+            now=now,
+        )
+        await db.commit()
+    return sent
+
+
 @router.post("/login")
 async def login(body: LoginIn, request: Request) -> dict[str, Any]:
     settings: Settings = request.app.state.settings
-    email, now = _email(body.email), utcnow()
+    email, now = email_or_422(body.email), utcnow()
     async with request.app.state.maker() as db:
-        row = await db.scalar(
-            select(OperatorCode)
-            .where(
-                OperatorCode.email == email,
-                OperatorCode.used_at.is_(None),
-                OperatorCode.expires_at > now,
-            )
-            .order_by(OperatorCode.created_at.desc())
-            .limit(1)
-            .with_for_update()
+        ok = await take_login_code(
+            db, settings, audience="operator", email=email, code=body.code, now=now
         )
-        wrong = HTTPException(401, {"code": "code_invalid", "detail": "wrong or expired code"})
-        if row is None:
-            raise wrong
-        if not hmac.compare_digest(row.code_hash, _hash(settings, email, body.code.strip())):
-            row.attempts += 1
-            if row.attempts >= MAX_ATTEMPTS:
-                row.used_at = now
-            await db.commit()
-            raise wrong
-        op = await db.scalar(select(OperatorRow).where(OperatorRow.email == email))
-        row.used_at = now
+        op = await db.scalar(select(OperatorRow).where(OperatorRow.email == email)) if ok else None
         if op is None or not op.active:
             await db.commit()
-            raise wrong
+            raise HTTPException(401, WRONG_CODE)
         op.last_login_at = now
         await db.commit()
         return {"token": issue_operator_token(settings, op, now), "operator": operator_view(op)}
@@ -254,7 +300,7 @@ async def list_operators(_: AdminWho, request: Request) -> list[dict[str, Any]]:
 
 @router.post("/operators", status_code=201)
 async def add_operator(body: OperatorIn, _: AdminWho, request: Request) -> dict[str, Any]:
-    email = _email(body.email)
+    email = email_or_422(body.email)
     async with request.app.state.maker() as db:
         taken = await db.scalar(
             select(func.count()).select_from(OperatorRow).where(OperatorRow.email == email)

@@ -38,13 +38,26 @@ class Operator(Base):
     created_at: Mapped[datetime] = _now()
 
 
+CODE_AUDIENCES = ("operator", "center")
+
+
 class OperatorCode(Base):
-    """A sign-in code sent to an operator's email. Keyed by the address, not the operator, so an
-    address that belongs to nobody is limited and answered exactly like one that does."""
+    """A sign-in code sent to an operator's email, or to a collection center's staff
+    (`audience`, docs/adr/0048). Keyed by the address, not the account, so an address that belongs
+    to nobody is limited and answered exactly like one that does."""
 
     __tablename__ = "operator_code"
-    __table_args__ = (Index("operator_code_lookup_idx", "email", "created_at"),)
+    __table_args__ = (
+        Index("operator_code_lookup_idx", "audience", "email", "created_at"),
+        CheckConstraint(
+            "audience IN (" + ", ".join(f"'{a}'" for a in CODE_AUDIENCES) + ")",
+            name="operator_code_audience_valid",
+        ),
+    )
     id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, default=uuid.uuid4)
+    audience: Mapped[str] = mapped_column(
+        String(16), default="operator", server_default=text("'operator'")
+    )
     email: Mapped[str] = mapped_column(String(254))
     code_hash: Mapped[str] = mapped_column(String(64))
     attempts: Mapped[int] = mapped_column(Integer, server_default=text("0"))

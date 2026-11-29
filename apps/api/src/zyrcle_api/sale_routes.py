@@ -130,101 +130,111 @@ async def sale_view(db, sale: Sale) -> dict[str, Any]:
     }
 
 
-@router.post("/sales", status_code=201)
-async def record_sale(body: SaleIn, operator: Operator, request: Request) -> dict[str, Any]:
-    """Record a buyer's ticket. Each bag must be sealed and free of open incidents. Nothing goes on
-    chain until the bank match is confirmed."""
+def bag_codes(lines: list[LineIn]) -> list[str]:
+    """The lines' bag codes, read from a QR or typed; each bag once."""
     try:
-        codes = [parse_bag(line.bag) for line in body.lines]
+        codes = [parse_bag(line.bag) for line in lines]
     except Invalid as e:
         raise HTTPException(422, {"code": e.code, "detail": e.detail}) from None
     if len(set(codes)) != len(codes):
         raise HTTPException(422, {"code": "invalid", "detail": "a bag appears twice"})
-    tz = ZoneInfo(request.app.state.settings.timezone)
-    now = utcnow()
-    async with request.app.state.maker() as db:
-        bags = {
-            b.code: b
-            for b in await db.scalars(select(Bag).where(Bag.code.in_(codes)).with_for_update())
-        }
-        for code in codes:
-            bag = bags.get(code)
-            if bag is None:
-                raise HTTPException(404, {"code": "not_found", "detail": f"unknown bag {code}"})
-            if bag.status != "sealed":
-                raise HTTPException(
-                    409, {"code": "conflict", "detail": f"bag {code} is {bag.status}, not sealed"}
-                )
-            blocked = await db.scalar(
-                select(Incident.id).where(
-                    Incident.status == "open", any_(Incident.bag_ids) == bag.id
-                )
+    return codes
+
+
+async def create_sale(db, body: SaleIn, recorded_by: str, tz: ZoneInfo, now: datetime) -> Sale:
+    """Record a buyer's ticket in `db` without committing: the console's form and an accepted
+    center purchase (docs/adr/0048) go through here. Each bag must be sealed and free of open
+    incidents; the bags become sold and their participants are told."""
+    codes = bag_codes(body.lines)
+    bags = {
+        b.code: b
+        for b in await db.scalars(select(Bag).where(Bag.code.in_(codes)).with_for_update())
+    }
+    for code in codes:
+        bag = bags.get(code)
+        if bag is None:
+            raise HTTPException(404, {"code": "not_found", "detail": f"unknown bag {code}"})
+        if bag.status != "sealed":
+            raise HTTPException(
+                409, {"code": "conflict", "detail": f"bag {code} is {bag.status}, not sealed"}
             )
-            if blocked is not None:
-                raise HTTPException(
-                    409,
-                    {"code": "conflict", "detail": f"bag {code} has an open incident to resolve"},
-                )
-        if body.center_id is not None:
-            center = await db.get(CollectionCenter, body.center_id)
-            if center is None or not center.active:
-                raise HTTPException(
-                    404, {"code": "not_found", "detail": "unknown or inactive collection center"}
-                )
-        sale = Sale(
-            id=uuid.uuid4(),
-            buyer=body.buyer,
-            center_id=body.center_id,
-            ticket_ref=body.ticket_ref,
-            sold_on=datetime.combine(body.sold_on, time(12), tzinfo=tz),
-            total_cop=sum(line.amount_cop for line in body.lines),
-            evidence_hash=evidence_hash(body, codes),
-            status="recorded",
-            recorded_by=operator,
-            created_at=now,
+        blocked = await db.scalar(
+            select(Incident.id).where(Incident.status == "open", any_(Incident.bag_ids) == bag.id)
         )
-        db.add(sale)
-        await db.flush()
-        if body.ticket_scan_id is not None:
-            scan = await db.get(TicketScan, body.ticket_scan_id, with_for_update=True)
-            if scan is None or scan.sale_id is not None:
-                raise HTTPException(
-                    409, {"code": "conflict", "detail": "unknown ticket scan, or already a sale"}
-                )
-            scan.sale_id = sale.id
-        for code, line in zip(codes, body.lines, strict=True):
-            bag = bags[code]
-            bag.status = "sold"
-            row = SaleLine(
-                id=uuid.uuid4(),
-                sale_id=sale.id,
-                bag_id=bag.id,
-                buyer_g=line.buyer_g,
-                amount_cop=line.amount_cop,
-                status="pending",
-                created_at=now,
-                updated_at=now,
+        if blocked is not None:
+            raise HTTPException(
+                409,
+                {"code": "conflict", "detail": f"bag {code} has an open incident to resolve"},
             )
-            db.add(row)
-            if abs(line.buyer_g - bag.grams) > bag_tolerance(bag.grams):
-                db.add(
-                    Incident(
-                        id=uuid.uuid4(),
-                        kind="bag_balance",
-                        status="open",
-                        bag_ids=[bag.id],
-                        expected_g=bag.grams,
-                        measured_g=line.buyer_g,
-                        detail={
-                            "tolerance_g": bag_tolerance(bag.grams),
-                            "sale_id": str(sale.id),
-                            "bag_code": code,
-                        },
-                        created_at=now,
-                    )
+    if body.center_id is not None:
+        center = await db.get(CollectionCenter, body.center_id)
+        if center is None or not center.active:
+            raise HTTPException(
+                404, {"code": "not_found", "detail": "unknown or inactive collection center"}
+            )
+    sale = Sale(
+        id=uuid.uuid4(),
+        buyer=body.buyer,
+        center_id=body.center_id,
+        ticket_ref=body.ticket_ref,
+        sold_on=datetime.combine(body.sold_on, time(12), tzinfo=tz),
+        total_cop=sum(line.amount_cop for line in body.lines),
+        evidence_hash=evidence_hash(body, codes),
+        status="recorded",
+        recorded_by=recorded_by,
+        created_at=now,
+    )
+    db.add(sale)
+    await db.flush()
+    if body.ticket_scan_id is not None:
+        scan = await db.get(TicketScan, body.ticket_scan_id, with_for_update=True)
+        if scan is None or scan.sale_id is not None:
+            raise HTTPException(
+                409, {"code": "conflict", "detail": "unknown ticket scan, or already a sale"}
+            )
+        scan.sale_id = sale.id
+    for code, line in zip(codes, body.lines, strict=True):
+        bag = bags[code]
+        bag.status = "sold"
+        row = SaleLine(
+            id=uuid.uuid4(),
+            sale_id=sale.id,
+            bag_id=bag.id,
+            buyer_g=line.buyer_g,
+            amount_cop=line.amount_cop,
+            status="pending",
+            created_at=now,
+            updated_at=now,
+        )
+        db.add(row)
+        if abs(line.buyer_g - bag.grams) > bag_tolerance(bag.grams):
+            db.add(
+                Incident(
+                    id=uuid.uuid4(),
+                    kind="bag_balance",
+                    status="open",
+                    bag_ids=[bag.id],
+                    expected_g=bag.grams,
+                    measured_g=line.buyer_g,
+                    detail={
+                        "tolerance_g": bag_tolerance(bag.grams),
+                        "sale_id": str(sale.id),
+                        "bag_code": code,
+                    },
+                    created_at=now,
                 )
-        # The participants whose material this was hear it was sold (docs/adr/0041).
-        await notify_sold(db, [bags[code].id for code in codes], body.buyer, now)
+            )
+    # The participants whose material this was hear it was sold (docs/adr/0041).
+    await notify_sold(db, [bags[code].id for code in codes], body.buyer, now)
+    return sale
+
+
+@router.post("/sales", status_code=201)
+async def record_sale(body: SaleIn, operator: Operator, request: Request) -> dict[str, Any]:
+    """Record a buyer's ticket. Nothing goes on chain until the bank match is confirmed."""
+    tz = ZoneInfo(request.app.state.settings.timezone)
+    async with request.app.state.maker() as db:
+        sale = await create_sale(db, body, operator, tz, utcnow())
         await db.commit()
         return await sale_view(db, sale)
 
