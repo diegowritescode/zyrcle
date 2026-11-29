@@ -380,6 +380,18 @@ inlined, and CI checks the built CSS for it. Diego also saw that the landing's i
 on screen while the text scrolled past them: the prototype set `overflow-x: hidden` on the page's
 body, and scoped under `.landing` it made that element a scroll container, where nothing sticks.
 It is `overflow-x: clip` now, and the landing's end-to-end test checks it.
+Both fixes were merged as `e86a171` and deployed at 17:21 UTC with Diego's go-ahead ("sube la
+rama, abre pr y mergea y despliega").
+
+He then asked to replace the sections below the 3D scene with something more visual, told with the
+scroll ("quiero algo más dinámico, visual... puro scroll, impactante"). A first version grew a root
+and a vine down the page. He turned it down the same day: the sideways scene held the scroll at each
+title, its dark background in the middle broke the page, and roots are not what Zyrcle is about.
+The version he chose uses the ring of the mark for every scene, on the light theme until the pilot
+(amendment to ADR 0049). Two traps from building it: Framer Motion hands opacity and transforms that
+follow a scroll value to the browser's own scroll timeline, which measured the pinned scenes wrongly
+and faded things out, so each scene's progress goes through a plain function first; and on SVG
+elements Framer sets opacity as an attribute, which any CSS opacity overrides.
 
 ## Where the old things are
 

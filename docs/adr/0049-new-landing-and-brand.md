@@ -53,3 +53,24 @@ type was the browser's default.
   resolution), and people who ask for reduced motion see each moment as a still.
 - The landing shows what Zyrcle does today with simulated containers and says so; it must be
   updated when the pilot starts.
+
+## Amendments
+- **2026-11-29, the sections below the 3D scene:** Diego asked to replace the 2D illustrations,
+  which moved inside a card, with something more visual that changes scene with the scroll. A
+  first version drew a growing root and a vine; he turned it down: the sideways part held the
+  scroll at each title, a dark scene in the middle broke the page, and roots have nothing to do
+  with Zyrcle. Claude proposed "the cycle" and he chose it ("dale, hazlo con el ciclo"), then
+  approved it ("me gusta, sube la rama, abre PR, mergea y despliega"). Every section below the 3D
+  scene is now told with one shape, the ring of the mark, on the light theme until the pilot:
+  - **Reparto:** the ring draws around the sale and splits into four arcs as long as each share;
+    the participants' arc becomes one dot per deposit, and one of them is the visitor's.
+  - **Para quién:** the people in the cycle sit on the ring, which turns with the scroll and brings
+    each one to the top. Nothing holds the scroll and nothing moves sideways.
+  - **Verificable:** the certificate writes itself while a ring closes around it, then becomes a
+    seal stamped on it.
+  - **Estado:** the ring is the timeline, filled as far as today; the stretch to a pilot is dotted.
+  - **Piloto:** the ring closes into the mark, as before. It is the only dark scene, at the end.
+
+  The scenes are built with Framer Motion (already a dependency of the web app). With reduced
+  motion each one shows its finished state. The copy and figures are those of the sections they
+  replace.
