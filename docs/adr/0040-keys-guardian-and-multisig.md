@@ -95,3 +95,12 @@ every signed payment, also shared the oracle key (ADR 0028 asked to separate it)
   admin key keeps about 0.013 ZYR) and `~/.avalanche-cli/key/zyrcle-l1-admin.pk` was deleted from the
   VPS. Nothing else on the server used it. Diego approved both on 2026-11-29: "manda los ZYR a mi
   Core y borra la llave".
+- **2026-11-29, Claude (the guardian's own key is in use):** runbook 9.13 ran with Diego's approval
+  ("si, hagamos lo de la llave del guardián"). `keys new` wrote `zyrcle-guardian.pk` on the VPS
+  (`0xd77a2CD08c91E04A3CdFb19B6A76Fca288CA75C7`), with a copy checked identical in Diego's offline inventory. The proposal
+  `infra/l1/safe/3-guardian.json` put it on the ContractDeployerAllowList and named it in the
+  AccountFactory in one batch; Diego signed with the paper key on his Mac and with Core on the
+  multisig page, sent it 10 ZYR from Core, and the operator key paid the execution
+  (`0x13174e077b059e35522011b62a2140c0c6f1b36d539919f653822b9c268602a9`, block 63). `GUARDIAN_KEY_PATH` points at the new file and the API runs
+  with it since 05:21 UTC; the health report shows its gas apart from the oracle's. The oracle key
+  stays on the allow list, as the runbook says.

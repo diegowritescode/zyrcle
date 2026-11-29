@@ -433,8 +433,8 @@ sequenceDiagram
     end
 ```
 
-The guardian also relays signed payments. In production it is still the oracle key until runbook
-9.13 gives it its own (ADR 0040); since the handover, naming a new guardian is a Safe proposal.
+The guardian also relays signed payments. In production it has had its own key since 2026-11-29
+(runbook 9.13, ADR 0040); since the handover, naming a new guardian is a Safe proposal.
 
 ## Signing a Safe proposal
 

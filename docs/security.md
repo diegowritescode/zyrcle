@@ -50,9 +50,9 @@ cd chain && ../.slither/bin/slither . --filter-paths "test|lib|dependencies" --e
 - Every admin power (minting rights, deployers, fees, validators, contract roles) belongs to a
   2-of-3 Safe since 2026-11-23 (ADR 0040). Losing two of its three keys would lock them for good, so
   each needs its own backup. An emergency pause needs two signers too, which takes minutes.
-- The oracle key is still also the recovery guardian. The API mounts a separate guardian key, but it
-  points at the oracle key until runbook 9.13 of [infrastructure.md](infrastructure.md) runs
-  (ADR 0028, 0040).
+- The recovery guardian has its own key since 2026-11-29 (runbook 9.13 of
+  [infrastructure.md](infrastructure.md), ADR 0028, 0040): a leaked oracle key can no longer start
+  recoveries, and a leaked guardian key cannot pay advances.
 - The oracle and operator keys are hot: files on the VPS, mounted into the API. Whoever controls the
   server can use them within the limits above.
 - The L1 admin key, which held every admin power until the handover, left the VPS on 2026-11-29

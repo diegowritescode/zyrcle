@@ -347,6 +347,16 @@ amendment). The command line on the VPS first needed its virtualenv refreshed fr
 requirements: it lacked `openpyxl`, added in M21. Hot keys are now topped up from the Core wallet,
 and `safe exec` is paid by the operator key.
 
+## 2026-11-29: the guardian gets its own key
+
+The last key that shared a job was the oracle's, which was also the guardian of the residents'
+accounts. With Diego's approval ("si, hagamos lo de la llave del guardián") runbook 9.13 ran: a new
+key on the VPS, copied to the offline inventory, a Safe proposal signed with the paper key and with
+Core, 10 ZYR of gas from Core, and the execution paid by the operator key. The factory now names
+`0xd77a…75C7` and the API relays with it. Writing the new path into `deploy/.env` first left a
+literal `$HOME` in it; it was corrected to the absolute path before compose read it, and the
+runbook now says so. The deploy of `7a7370b` at 05:21 UTC carried the change.
+
 ## Where the old things are
 
 | What | Where |

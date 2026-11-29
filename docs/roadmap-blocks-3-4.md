@@ -229,13 +229,13 @@ M17 Keys: own guardian key, admin powers behind a multisig
 Everything is built and deployed; these switch features on or close what code cannot. Three items
 are done since: the Sentry DSNs were placed on 2026-11-26 (M10), the APK with every block 3
 change was built on the Mac and installed on Diego's phone the same day, and the R2 bucket and the
-`age` key were set up on 2026-11-29, with the daily copy and a first restore drill (M11).
+`age` key were set up on 2026-11-29, with the daily copy and a first restore drill (M11), and the
+guardian got its own key the same day through a Safe proposal (M17, runbook 9.13).
 
 | Waits for Diego | Switches on |
 |---|---|
 | An Anthropic API key with a monthly spending limit, on the server; photos of real tickets | Reading tickets (M15) |
 | A real statement export, anonymized | Testing the statement parser on the campus's bank (M16) |
-| The guardian's own key, moved in by runbook 9.13 (now a Safe proposal) | The guardian stops sharing the oracle key (M17) |
 | Legal review, Google Play, the chain for real money | The pilot with real people and pesos (v1 M7, ADR 0028) |
 
 ## Block 4: every party
