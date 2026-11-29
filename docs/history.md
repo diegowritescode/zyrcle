@@ -316,6 +316,19 @@ merged and deployed ("confirmo el adr 0047, une la #6 y despliega"). Pull reques
 `main` as `da7343f` after its nine CI jobs passed, and production ran it from 02:57 UTC, with a
 backup first and no migration. The same deploy brought the fixed `backup.sh --check` to the server.
 
+## 2026-11-29: the collection center portal
+
+M22 was planned to wait for a real collection center. Diego asked to start it anyway ("empecemos
+con lo del m22"), so it was built against test centers ([ADR 0048](adr/0048-center-portal.md),
+proposed). A center's staff sign in at `/center` with an emailed code and register a purchase from
+a phone: the bags, the weight on their own scale, the pesos paid and a photo of the ticket. They
+never see Zyrcle's weight, so their scale stays an independent check. The purchase is a draft
+until an operator accepts it, which records the sale through the same code as the console's form,
+or returns it with a reason the center sees. Writing the first test found that the draft was
+saved before the photo it points to; the photo is now flushed first. On a phone the page header
+hides the center's name, so the greeting carries it. 143 API tests and 23 browser journeys pass,
+three of them new.
+
 ## 2026-11-29: the admin key leaves the server
 
 The L1 admin key had held no power since the Safe took them on 2026-11-23, only the genesis gas
