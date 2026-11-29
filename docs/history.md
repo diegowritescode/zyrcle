@@ -392,6 +392,8 @@ The version he chose uses the ring of the mark for every scene, on the light the
 follow a scroll value to the browser's own scroll timeline, which measured the pinned scenes wrongly
 and faded things out, so each scene's progress goes through a plain function first; and on SVG
 elements Framer sets opacity as an attribute, which any CSS opacity overrides.
+The ring went to production as `572d02d` at 18:31 UTC, after CI passed on the pull request and on
+`main`, with a backup first; the live site showed no console errors and the WhatsApp button in place.
 
 ## Where the old things are
 
