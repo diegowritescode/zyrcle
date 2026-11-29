@@ -236,6 +236,8 @@ jobs:
       - run: npx eslint .
       - run: npx vitest run --coverage
       - run: npm run build
+      - name: No font is inlined as a data URL (the CSP blocks them)
+        run: "! grep -l 'data:font' dist/assets/*.css"
 
   infra:
     name: Infra (L1 scripts)

@@ -11,7 +11,12 @@ export default defineConfig({
   plugins: [react()],
   // The entry chunk carries viem (wallet + SIWE signing), needed from the first page; routes are
   // split in App.tsx.
-  build: { chunkSizeWarningLimit: 800 },
+  // Fonts are never inlined as data: URLs: the CSP has no font-src, so default-src 'self' blocks
+  // them (Vite inlines files under 4 KB, such as one of JetBrains Mono's subsets).
+  build: {
+    chunkSizeWarningLimit: 800,
+    assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined),
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
