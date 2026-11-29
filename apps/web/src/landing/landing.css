@@ -76,7 +76,8 @@ body:has(.landing) { background: #eef2e6; }
   font-size: 1.0625rem;
   line-height: 1.62;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  /* clip, not hidden: hidden makes .landing a scroll container, and then nothing inside it sticks. */
+  overflow-x: clip;
 }
 html.lenis, html.lenis body { height: auto; }
 .lenis.lenis-smooth { scroll-behavior: auto !important; }

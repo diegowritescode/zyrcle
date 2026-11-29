@@ -376,7 +376,10 @@ WhatsApp and asked to merge and deploy ("une la #8 y despliega"). Production ran
 `git checkout`; it was moved to `~/backups/zyrcle/moved/`. In the live site Chrome reported one
 font blocked by the Content-Security-Policy: Vite had inlined a JetBrains Mono subset under 4 KB
 (Cyrillic, never shown) as a `data:` URL, which `default-src 'self'` refuses. Fonts are no longer
-inlined, and CI checks the built CSS for it.
+inlined, and CI checks the built CSS for it. Diego also saw that the landing's illustrations no longer stayed
+on screen while the text scrolled past them: the prototype set `overflow-x: hidden` on the page's
+body, and scoped under `.landing` it made that element a scroll container, where nothing sticks.
+It is `overflow-x: clip` now, and the landing's end-to-end test checks it.
 
 ## Where the old things are
 

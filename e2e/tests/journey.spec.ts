@@ -55,6 +55,9 @@ test("the landing tells the story and leads to the app", async () => {
   await expect(desk.getByRole("link", { name: "Entrar", exact: true })).toBeVisible();
   // The landing carries no session: the app's bar and its account menu are not on it.
   await expect(desk.getByRole("button", { name: "Tu cuenta" })).toHaveCount(0);
+  // Nothing inside the landing sticks while scrolling if the landing is itself a scroll container,
+  // which overflow-x: hidden makes it (it shipped that way once).
+  expect(await desk.locator(".landing").evaluate((el) => getComputedStyle(el).overflowY)).toBe("visible");
 });
 
 test("a participant signs up with an emailed code and recycles PET twice on the web, paid an advance each time", async () => {
