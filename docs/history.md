@@ -329,6 +329,14 @@ saved before the photo it points to; the photo is now flushed first. On a phone 
 hides the center's name, so the greeting carries it. 143 API tests and 23 browser journeys pass,
 three of them new.
 
+Diego confirmed the ADR and asked for it to be merged and deployed ("confirmo el adr 0048, sube la
+doc, une la #7 y despliega"). On `main` as `12c0af2`, one API test failed once: the check that an
+advance is never paid twice read the payout while the app's own worker was still sending it. It
+passed on a re-run, and the test was fixed afterwards to wait for the payout to settle. Production
+ran `12c0af2` from 03:53 UTC, with a backup first and migration `0019`; the portal answers at
+`/center`, its routes refuse a request without a token, and the four demo containers came back
+online. The first nightly off-site copy had gone out at 03:40 UTC.
+
 ## 2026-11-29: the admin key leaves the server
 
 The L1 admin key had held no power since the Safe took them on 2026-11-23, only the genesis gas

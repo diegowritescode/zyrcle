@@ -315,7 +315,7 @@ API with local stand-ins.
 
 ## 14. Not in scope yet
 
-Block 4 ([roadmap](roadmap-blocks-3-4.md), *built*; the center portal not deployed yet): each deposit followed step by step, personal
+Block 4 ([roadmap](roadmap-blocks-3-4.md), *built and deployed*): each deposit followed step by step, personal
 impact and where to spend for participants; fill alerts and earnings for collectors; monthly PDF
 certificates, goals and ranking data for hosts; an accounting export for merchants; a collection
 center portal; a new Android build. Left out beyond that: collector route optimization, cash-out

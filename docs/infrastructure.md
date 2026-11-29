@@ -4,9 +4,9 @@ This document describes how Zyrcle runs in production, how it is built and relea
 operate or rebuild it. It is written for the engineer who keeps it running.
 
 > Checked against commit `fd05fa7` (2026-11-23) and the decision records up to ADR 0040.
-> Production runs the images of commit `da7343f6395e5b9a5c63400e7c8d40f4a51f6c12` (blocks 1 to 3,
-> block 4's M18 to M21 and M23, the locked API dependencies, nginx 1.31 and the web built on Node 26,
-> [ADR 0030](adr/0030-blocks-3-and-4.md), deployed 2026-11-29 at 02:57 UTC, migration 0018).
+> Production runs the images of commit `12c0af2293acb9c9b1809eaabac3a75e47992ae7` (blocks 1 to 3,
+> all of block 4, the locked API dependencies, nginx 1.31 and the web built on Node 26,
+> [ADR 0030](adr/0030-blocks-3-and-4.md), deployed 2026-11-29 at 03:53 UTC, migration 0019).
 > Every statement comes from a file in this repository. When something is not in the repository,
 > this document says so.
 
@@ -168,8 +168,8 @@ flowchart TB
 - **Secrets.** `deploy/.env` exists only on the VPS. Private keys are files in
   `~/.avalanche-cli/key/` on the VPS ([ADR 0022](adr/0022-keys-secrets-and-production-changes.md)).
   The admin Safe's owners sign from Diego's wallets and a paper key (section 6.1).
-- **Deployed version.** The images of commit `da7343f`, run by digest since 2026-11-29 02:57 UTC;
-  the database is at migration 0018 (since 2026-11-27 15:08 UTC). `deploy/history.log` on the VPS records every deploy
+- **Deployed version.** The images of commit `12c0af2`, run by digest since 2026-11-29 03:53 UTC;
+  the database is at migration 0019 (since the same deploy). `deploy/history.log` on the VPS records every deploy
   (section 8.3).
 - **Backups.** `deploy/backup.sh` runs from cron at 03:15 UTC into `~/backups/zyrcle`
   (runbook 9.10).

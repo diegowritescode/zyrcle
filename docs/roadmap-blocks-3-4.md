@@ -242,7 +242,7 @@ change was built on the Mac and installed on Diego's phone the same day, and the
 
 > M18 and M19 built on 2026-11-24 and deployed on 2026-11-26 (commit `72a875b`). M20 and M21 built
 > and deployed on 2026-11-27 (commit `67684e3`). M23 built and deployed on 2026-11-27 (commit
-> `47e7fee`). M22 built on 2026-11-29, not deployed yet.
+> `47e7fee`). M22 built and deployed on 2026-11-29 (commit `12c0af2`, migration `0019`).
 
 ### M18. Participant
 - **Each deposit, step by step:** deposited, verified, collected, sold, paid, with the date and the
