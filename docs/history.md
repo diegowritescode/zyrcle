@@ -368,6 +368,16 @@ copy rules stay. In the same request he asked whether a crypto product needs a s
 an emailed code, which signs people in or up without passwords while the account keeps belonging
 to a key (ADR 0050). Until then the web created a wallet for every visitor and showed its address.
 
+Diego confirmed both records and asked for the branch and its pull request ("confirmo las adr 0049
+y 0050, sube la rama con su PR"); CI passed, and he set the repository variable for the pilot's
+WhatsApp and asked to merge and deploy ("une la #8 y despliega"). Production ran `c4a10bf` from
+16:52 UTC, with a backup first and migration `0020`. The VPS checkout had the guardian proposal
+`infra/l1/safe/3-guardian.json` as an untracked file, identical to the committed one, which stopped
+`git checkout`; it was moved to `~/backups/zyrcle/moved/`. In the live site Chrome reported one
+font blocked by the Content-Security-Policy: Vite had inlined a JetBrains Mono subset under 4 KB
+(Cyrillic, never shown) as a `data:` URL, which `default-src 'self'` refuses. Fonts are no longer
+inlined, and CI checks the built CSS for it.
+
 ## Where the old things are
 
 | What | Where |
