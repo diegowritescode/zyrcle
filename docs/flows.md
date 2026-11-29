@@ -264,6 +264,41 @@ sequenceDiagram
     Note over Op,DB: the sale then waits for its bank match, as in Sale and settlement
 ```
 
+## A purchase registered by the collection center
+
+ADR 0048. The center's staff type their own ticket in the portal; it is a draft until an operator
+accepts it. The center never sees Zyrcle's weight of a bag, so its scale stays an independent check.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor S as Center staff
+    participant Portal as Portal (/center)
+    participant API
+    participant DB as Postgres
+    actor Op as Operator
+    participant Console
+    S->>Portal: signs in with a code sent to their email
+    Portal->>API: GET /v1/center/bags
+    API-->>Portal: sealed bags of the sites that sell to this center, code and material only
+    S->>Portal: marks the bags, types the kilograms on their scale and the pesos paid, takes a photo
+    Portal->>API: POST /v1/center/purchases {ticket, date, lines, photo}
+    API->>DB: ticket_scan kept (the photo), center_purchase draft; bags stay sealed
+    Op->>Console: Ventas, the purchases sent by the centers
+    Console->>API: GET /v1/operator/purchases?status=draft
+    API-->>Console: each line with the center's weight beside Zyrcle's, and the photo
+    alt the operator accepts
+        Console->>API: POST /v1/operator/purchases/{id}/accept
+        API->>DB: sale recorded as the console's form would: bags sold, bag-balance incidents, participants told
+        Note over Op,DB: the sale then waits for its bank match, as in Sale and settlement
+    else the operator returns it
+        Console->>API: POST /v1/operator/purchases/{id}/reject {reason}
+        API->>DB: center_purchase rejected with the reason; its bags are free again
+    end
+    Portal->>API: GET /v1/center/purchases
+    API-->>Portal: each purchase: under review, returned and why, accepted, or paid
+```
+
 ## Matching the bank statement
 
 ADR 0039. The API proposes; nothing is confirmed until the operator clicks.

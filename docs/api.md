@@ -187,7 +187,7 @@ segundos e inténtalo de nuevo."
 
 | Class | Routes | Counted by | Per minute |
 |---|---|---|---|
-| Emailed codes | `POST /v1/me/email`, `/v1/me/email/verify`, `/v1/recovery/code`, `/v1/recovery`, `/v1/operator/login/code`, `/v1/operator/login` | IP address | 20 |
+| Emailed codes | `POST /v1/me/email`, `/v1/me/email/verify`, `/v1/recovery/code`, `/v1/recovery`, `/v1/operator/login/code`, `/v1/operator/login`, `/v1/center/login/code`, `/v1/center/login` | IP address | 20 |
 | Phone sign-in | `POST /v1/auth/nonce`, `/v1/auth/verify` | IP address | 120 |
 | Writes | other `POST`, `PUT`, `PATCH`, `DELETE` | account (a token whose signature checks), else IP address | 120 |
 | Reads | other `GET` | account, else IP address | 600 |
@@ -255,6 +255,7 @@ exactly `Bearer ` (capital B, one space). A missing or different header gives
 |---|---|---|---|
 | Participant (and collector) | participant JWT, `role: resident` | 24 h | `POST /v1/auth/verify` |
 | Operator, admin | operator JWT, `role: operator` | 8 h | `POST /v1/operator/login` |
+| Collection center staff | center JWT, `role: center` | 8 h | `POST /v1/center/login` |
 | Machines (deploy, seed, tests) | the shared operator token, `ZYRCLE_OPERATOR_TOKEN` | until rotated | deployment secret |
 
 There is no refresh endpoint. When a token expires, sign in again. The shared client's `isFresh`
@@ -406,6 +407,16 @@ their own accounts. The first admin is added with it. Whatever an operator does 
 their email, or `token` for the shared token (`reviewed_by`, `resolved_by`, `recorded_by`,
 `confirmed_by`).
 
+### Collection center staff: email code
+
+A collection center's staff sign in to the portal at `/center` the same way
+([ADR 0048](adr/0048-center-portal.md)): `POST /v1/center/login/code`, then `POST /v1/center/login`,
+with the same limits, lifetime and same-answer rule as operators. Their codes live in
+`operator_code` with `audience: center`, and the HMAC includes the audience, so an operator's code
+never opens the portal or the reverse. The token's claims are `sub` (the `center_user` id),
+`role: center`, `iat` and `exp`; every request checks that the account and its center are still
+active. The shared operator token is refused on these routes.
+
 ### WebSocket authentication
 
 Browsers cannot set headers on a WebSocket, so the live socket takes the participant JWT in the
@@ -420,6 +431,7 @@ query string: `/v1/sessions/{session_id}/live?token=<JWT>`. Section 4 covers the
 | Collector | participant JWT | an active collector row for that participant (only checked where noted) |
 | Operator | operator JWT or shared token | operator is active |
 | Admin | admin operator JWT or shared token | `role: admin` |
+| Collection center staff | center JWT | the account and its center are active |
 
 ---
 
@@ -1376,6 +1388,31 @@ by id. `qr` is the container QR, or null when the container is offline or has no
 - Body: `kind` (a camera label such as `pet`, up to 32), or null for everything left.
 - Returns the simulator's answer: `{ok, kind, grams, contents_g}`.
 - Errors: `404 not_found`, `409 conflict` (`the lid is not open`), `simulator`.
+
+### 3.8 Collection center portal
+
+[ADR 0048](adr/0048-center-portal.md), [`center_portal.py`](../apps/api/src/zyrcle_api/center_portal.py).
+The center's routes need a center JWT, except the two login routes; the operator's need an operator
+JWT or the shared token.
+
+| Method and path | Body | Returns |
+|---|---|---|
+| `POST /v1/center/login/code` | `{email}` | 202 `{sent_to, expires_in_s, resend_in_s}`, the same whether or not the address is a center's |
+| `POST /v1/center/login` | `{email, code}` | `{token, user}`. 401 `code_invalid` for a wrong code, or an inactive account or center |
+| `GET /v1/center/me` | | `{name, email, center: {id, name}}` |
+| `GET /v1/center/bags` | | The sealed bags the center can buy: every fill from a site that sells to it, and in no open draft. `[{code, material, sealed_at}]`, never Zyrcle's weight |
+| `POST /v1/center/purchases` | `{ticket_ref, bought_on, lines: [{bag, buyer_g, amount_cop}], photo: {image_base64, media_type}}`: 1 to 100 lines, the bag as a code or its QR, the photo at most 5 MB | 201, the purchase as a draft: `{id, center_id, submitted_by, ticket_ref, bought_on, lines, total_cop, status, stage, reason, reviewed_at, paid_at, created_at}`. 409 `conflict` if a bag is not one the center can buy or is already in a draft; 422 if a bag appears twice or the photo is not base64; 413 over 5 MB. The photo is stored as a `ticket_scan` with status `kept` |
+| `GET /v1/center/purchases` | | The center's last 100 purchases, newest first. `stage` is `draft`, `rejected` (with `reason`), `accepted`, or `paid` once the sale's bank match is confirmed |
+| `GET /v1/center/purchases/{id}` | | One of them. 404 for another center's |
+| `GET /v1/operator/centers/{id}/users` | | The center's staff: `[{id, center_id, email, name, active, added_by, last_login_at, created_at}]` |
+| `POST /v1/operator/centers/{id}/users` | `{email, name}` | 201, the account. 404 for an unknown center, 409 if the email already has a center account |
+| `PATCH /v1/operator/center-users/{id}` | `{name?, active?}` | The account. Deactivating it ends the session at once |
+| `GET /v1/operator/purchases?status=` | | The last 100 purchases of every center (`draft`, `accepted` or `rejected`), each with `center_name`, `ticket_scan_id`, `reviewed_by`, `sale_id`, and per line the bag's `material`, Zyrcle's `bag_g` and `bag_status` |
+| `GET /v1/operator/purchases/{id}` | | One of them |
+| `POST /v1/operator/purchases/{id}/accept` | | `{purchase, sale}`: the sale recorded exactly as `POST /v1/operator/sales` would (same checks, bag-balance incidents, notices to participants), with the center as buyer and the photo as its ticket scan. 409 if the purchase is not a draft or a bag is no longer sealed |
+| `POST /v1/operator/purchases/{id}/reject` | `{reason}`: 3 to 500 characters | The purchase, `rejected`; its bags are free again. 409 if it is not a draft |
+
+The photo is read with `GET /v1/operator/ticket-scans/{id}/image`.
 
 ---
 
