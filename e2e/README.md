@@ -27,7 +27,7 @@ job; the journeys therefore do not exercise nginx and its security headers.
 ## Run them
 
 Needs Docker (for Postgres and Mosquitto), the API's virtualenv (`apps/api/.venv`), Foundry's
-`anvil`, Node 22 and Google Chrome.
+`anvil`, Node 24 or later and Google Chrome.
 
 ```bash
 apps/api/dev/mosquitto/make-passwd.sh                # dev broker users, password "dev-password"

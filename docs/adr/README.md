@@ -72,6 +72,7 @@ code format. If a number in the code changes how money, weight or trust is handl
 | [0044](0044-api-dependencies-locked.md) | The API image installs a lock file, with exact versions and hashes | accepted 2026-11-27 | Diego asked for it first; Claude chose how; Diego confirmed it |
 | [0045](0045-merchant-accounting-export.md) | Merchants export their charges and redemptions for their bookkeeping | accepted 2026-11-27 | Claude (block 4, M21); Diego confirmed it |
 | [0046](0046-host-monthly-report-goals-and-rankings.md) | Hosts get a monthly certificate without asking, goals per site, and ranking figures | accepted 2026-11-27 | Claude (block 4, M20); Diego confirmed it |
+| [0047](0047-node-26.md) | The web image and CI move to Node 26 | proposed 2026-11-28 | Diego asked for it; Claude prepared it |
 
 Records 0016 to 0024 describe decisions taken before this log existed. They were written on
 2026-11-22 from the code, the commit history and the conversations, and keep the date each decision
