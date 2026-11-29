@@ -1,10 +1,11 @@
 # ADR 0048: Collection centers register their purchases as drafts the operator accepts
 
-- Status: proposed (2026-11-29)
+- Status: accepted (2026-11-29)
 - Decided by: the milestone is M22 of block 4 ([ADR 0030](0030-blocks-3-and-4.md)), which Diego
   accepted with the plan. It was planned to wait for a real collection center; on 2026-11-29 Diego
   asked to start it anyway ("empecemos con lo del m22"), so it is built and tested against the
-  simulated centers of the demo. Claude chose the rules below; they wait for Diego's confirmation.
+  simulated centers of the demo. Claude chose the rules below. Diego confirmed them on 2026-11-29:
+  "confirmo el adr 0048, sube la doc, une la #7 y despliega".
 
 ## Context
 Today the operator copies each buyer's ticket into the console

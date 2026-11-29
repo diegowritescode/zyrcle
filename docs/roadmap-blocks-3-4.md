@@ -309,7 +309,7 @@ change was built on the Mac and installed on Diego's phone the same day, and the
   with the bag codes, weights, prices and the ticket photo, which becomes a sale draft. The operator
   only matches it with the bank. The center sees its history.
 - **Needs:** a collection center willing to use it.
-- **Built** (2026-11-29, [ADR 0048](adr/0048-center-portal.md), proposed): Diego asked to start it
+- **Built** (2026-11-29, [ADR 0048](adr/0048-center-portal.md), accepted the same day): Diego asked to start it
   before a real center exists ("empecemos con lo del m22"), so it was built and tested with test
   centers. The staff sign in at `/center` by email code, see the sealed bags of the sites that sell
   to their center (code and material, never Zyrcle's weight), and send a purchase with the weight on
