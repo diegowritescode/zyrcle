@@ -19,7 +19,7 @@ from sqlalchemy.dialects.postgresql import insert
 from . import auth
 from .chain import WEI_PER_COP
 from .config import Settings
-from .deps import Resident, Service, _raise, settings_dep
+from .deps import Resident, ResidentAny, Service, _raise, settings_dep
 from .errors import SessionError
 from .models import (
     Collector,
@@ -97,7 +97,7 @@ async def materials() -> list[str]:
 
 
 @router.post("/v1/sessions", status_code=201)
-async def start_session(body: StartIn, resident: Resident, service: Service) -> dict[str, Any]:
+async def start_session(body: StartIn, resident: ResidentAny, service: Service) -> dict[str, Any]:
     try:
         return await service.start(resident, body.qr, body.material)
     except SessionError as e:
@@ -107,7 +107,7 @@ async def start_session(body: StartIn, resident: Resident, service: Service) -> 
 
 @router.get("/v1/sessions/{session_id}")
 async def get_session(
-    session_id: uuid.UUID, resident: Resident, service: Service
+    session_id: uuid.UUID, resident: ResidentAny, service: Service
 ) -> dict[str, Any]:
     try:
         session = await service.get(session_id)
@@ -121,7 +121,7 @@ async def get_session(
 
 @router.post("/v1/sessions/{session_id}/finish")
 async def finish_session(
-    session_id: uuid.UUID, resident: Resident, service: Service
+    session_id: uuid.UUID, resident: ResidentAny, service: Service
 ) -> dict[str, Any]:
     try:
         return await service.finish(session_id, resident)
@@ -135,17 +135,22 @@ async def live(websocket: WebSocket, session_id: uuid.UUID) -> None:
     """Live readings and state changes. Auth: ?token=<JWT> (browsers cannot set WS headers)."""
     app = websocket.app
     try:
-        resident, key = auth.read_claims(
-            app.state.settings, websocket.query_params.get("token", "")
-        )
+        claims = auth.read_resident(app.state.settings, websocket.query_params.get("token", ""))
         session = await app.state.sessions.get(session_id)
     except (auth.AuthError, SessionError):
         await websocket.close(code=4401)
         return
-    # Like resident_dep: a key whose account moved to another phone has no session any more.
+    resident = claims.id
+    # Like caller_dep: a moved account or a changed email ends the session (docs/adr/0050).
     async with app.state.maker() as db:
-        owner = await db.scalar(select(ResidentRow.owner_address).where(ResidentRow.id == resident))
-    if owner is None or (key is not None and key != owner):
+        row = (
+            await db.execute(
+                select(ResidentRow.owner_address, ResidentRow.email).where(
+                    ResidentRow.id == resident
+                )
+            )
+        ).first()
+    if not auth.session_still_valid(app.state.settings, claims, *(row or (None, None))):
         await websocket.close(code=4401)
         return
     if session.resident_id != resident:
@@ -181,7 +186,7 @@ async def live(websocket: WebSocket, session_id: uuid.UUID) -> None:
 
 
 @router.get("/v1/me")
-async def me(resident: Resident, request: Request) -> dict[str, Any]:
+async def me(resident: ResidentAny, request: Request) -> dict[str, Any]:
     """The resident's wallet, on-chain ZYR balance (shown as pesos), payouts and deposits."""
     async with request.app.state.maker() as db:
         row = await db.get(ResidentRow, resident)
@@ -260,7 +265,7 @@ async def me(resident: Resident, request: Request) -> dict[str, Any]:
 
 
 @router.get("/v1/me/impact")
-async def my_impact(resident: Resident, request: Request) -> dict[str, Any]:
+async def my_impact(resident: ResidentAny, request: Request) -> dict[str, Any]:
     """The participant's verified and sold kilograms and the CO2e avoided by what was sold, per
     material and per month (docs/adr/0041; factors and rule of docs/adr/0027)."""
     settings: Settings = request.app.state.settings
@@ -273,7 +278,7 @@ class ConsentIn(BaseModel):
 
 
 @router.post("/v1/me/consent")
-async def consent(body: ConsentIn, resident: Resident, request: Request) -> dict[str, Any]:
+async def consent(body: ConsentIn, resident: ResidentAny, request: Request) -> dict[str, Any]:
     """The participant accepts the data-processing policy in force (Ley 1581 de 2012)."""
     settings: Settings = request.app.state.settings
     if body.version != settings.privacy_version:

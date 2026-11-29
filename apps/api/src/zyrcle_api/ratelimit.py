@@ -41,6 +41,8 @@ CODE_ROUTES = {
     ("POST", "/v1/operator/login"),
     ("POST", "/v1/center/login/code"),
     ("POST", "/v1/center/login"),
+    ("POST", "/v1/auth/email/code"),
+    ("POST", "/v1/auth/email"),
 }
 WRITES = {"POST", "PUT", "PATCH", "DELETE"}
 EXEMPT = {"/health"}

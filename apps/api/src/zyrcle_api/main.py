@@ -38,6 +38,7 @@ from .public import router as public_router
 from .ratelimit import RateLimitMiddleware
 from .recovery_worker import RecoveryWorker
 from .report_routes import router as report_router
+from .resident_login import router as resident_login_router
 from .sale_routes import router as sale_router
 from .sessions import SessionService
 from .settlement import SettlementWorker
@@ -257,6 +258,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ticket_router)
     app.include_router(bank_router)
     app.include_router(account_router)
+    app.include_router(resident_login_router)
     app.include_router(collection_router)
     app.include_router(sale_router)
     app.include_router(operator_router)

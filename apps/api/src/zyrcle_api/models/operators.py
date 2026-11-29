@@ -38,7 +38,7 @@ class Operator(Base):
     created_at: Mapped[datetime] = _now()
 
 
-CODE_AUDIENCES = ("operator", "center")
+CODE_AUDIENCES = ("operator", "center", "resident")
 
 
 class OperatorCode(Base):

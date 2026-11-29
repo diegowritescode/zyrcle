@@ -9,6 +9,8 @@ the first time gets a new resident whose ZYR goes to the smart account it will c
 longer owns the account loses its session at once.
 """
 
+import hashlib
+import hmac
 import re
 import secrets
 import uuid
@@ -177,21 +179,72 @@ def issue_token(settings: Settings, resident: Resident, now: datetime) -> str:
     return jwt.encode(claims, settings.jwt_secret, algorithm="HS256")
 
 
-def read_claims(settings: Settings, token: str) -> tuple[uuid.UUID, str | None]:
-    """The resident id and the key that signed in (None in tokens from before smart accounts)."""
+def email_digest(settings: Settings, email: str) -> str:
+    """A keyed fingerprint of the account's email, carried in email sessions instead of the
+    address itself, so a token in a log does not reveal it (docs/adr/0050)."""
+    return hmac.new(settings.jwt_secret.encode(), email.encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def issue_email_token(settings: Settings, resident: Resident, now: datetime) -> str:
+    """A session opened with an emailed code from a browser that does not hold the account's key
+    (docs/adr/0050). It can look and deposit, never move money or change the account."""
+    if not resident.email:
+        raise AuthError("the account has no verified email")
+    claims = {
+        "sub": str(resident.id),
+        "addr": resident.address,
+        "via": "email",
+        "em": email_digest(settings, resident.email),
+        "role": "resident",
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(minutes=settings.jwt_ttl_minutes)).timestamp()),
+    }
+    return jwt.encode(claims, settings.jwt_secret, algorithm="HS256")
+
+
+@dataclass(frozen=True)
+class ResidentClaims:
+    id: uuid.UUID
+    key: str | None  # the key that signed in; None in email sessions and very old tokens
+    via: str  # "key" (signed with the phone or browser key) or "email" (an emailed code)
+    em: str | None  # email sessions: the fingerprint of the email they opened with
+
+
+def read_resident(settings: Settings, token: str) -> ResidentClaims:
     try:
         claims = jwt.decode(
             token, settings.jwt_secret, algorithms=["HS256"], options={"require": ["exp", "sub"]}
         )
     except jwt.PyJWTError as e:
         raise AuthError("invalid token") from e
-    if claims.get("role") != "resident":
+    via = claims.get("via", "key")
+    if claims.get("role") != "resident" or via not in ("key", "email"):
         raise AuthError("invalid token")
-    return uuid.UUID(claims["sub"]), claims.get("key")
+    if via == "email" and not claims.get("em"):
+        raise AuthError("invalid token")
+    return ResidentClaims(uuid.UUID(claims["sub"]), claims.get("key"), via, claims.get("em"))
+
+
+def session_still_valid(
+    settings: Settings, claims: ResidentClaims, owner: str | None, email: str | None
+) -> bool:
+    """A key session ends when the account moves to another key (a recovery); an email session
+    ends when the account's verified email changes. A deleted participant ends both."""
+    if owner is None:
+        return False
+    if claims.via == "email":
+        return bool(email) and hmac.compare_digest(email_digest(settings, email), claims.em or "")
+    return claims.key is None or claims.key == owner
+
+
+def read_claims(settings: Settings, token: str) -> tuple[uuid.UUID, str | None]:
+    """The resident id and the key that signed in (None in tokens from before smart accounts)."""
+    c = read_resident(settings, token)
+    return c.id, c.key
 
 
 def read_token(settings: Settings, token: str) -> uuid.UUID:
-    return read_claims(settings, token)[0]
+    return read_resident(settings, token).id
 
 
 def utcnow() -> datetime:

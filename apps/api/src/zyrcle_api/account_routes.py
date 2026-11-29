@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from . import email_codes, recovery
 from .auth import utcnow
 from .config import Settings
-from .deps import Resident
+from .deps import Resident, ResidentAny
 from .errors import RecoveryUnavailable, SessionError
 
 router = APIRouter(prefix="/v1", tags=["account"])
@@ -43,7 +43,7 @@ def _need(enabled: bool, what: str) -> None:
 
 
 @router.get("/me/account")
-async def my_account(resident: Resident, request: Request) -> dict[str, Any]:
+async def my_account(resident: ResidentAny, request: Request) -> dict[str, Any]:
     """Recovery email, and any recovery this resident is part of: someone moving their account to
     another phone (`incoming`), or this phone waiting for an older account (`outgoing`)."""
     async with request.app.state.maker() as db:

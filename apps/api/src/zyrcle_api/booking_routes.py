@@ -10,7 +10,7 @@ from pydantic import AwareDatetime, BaseModel, Field
 
 from . import bookings
 from .auth import utcnow
-from .deps import Resident
+from .deps import ResidentAny
 from .errors import SessionError
 from .models import Container, Site
 
@@ -32,7 +32,7 @@ class BookingIn(BaseModel):
 
 @router.get("/containers/{container_id}/slots")
 async def container_slots(
-    container_id: str, resident: Resident, request: Request, day: date | None = None
+    container_id: str, resident: ResidentAny, request: Request, day: date | None = None
 ) -> dict[str, Any]:
     async with request.app.state.maker() as db:
         try:
@@ -42,13 +42,15 @@ async def container_slots(
 
 
 @router.get("/bookings")
-async def my_bookings(resident: Resident, request: Request) -> list[dict[str, Any]]:
+async def my_bookings(resident: ResidentAny, request: Request) -> list[dict[str, Any]]:
     async with request.app.state.maker() as db:
         return await bookings.upcoming(db, resident, utcnow(), _tz(request))
 
 
 @router.post("/bookings", status_code=201)
-async def create_booking(body: BookingIn, resident: Resident, request: Request) -> dict[str, Any]:
+async def create_booking(
+    body: BookingIn, resident: ResidentAny, request: Request
+) -> dict[str, Any]:
     now, tz = utcnow(), _tz(request)
     async with request.app.state.maker() as db:
         try:
@@ -61,7 +63,7 @@ async def create_booking(body: BookingIn, resident: Resident, request: Request) 
 
 @router.delete("/bookings/{booking_id}")
 async def cancel_booking(
-    booking_id: uuid.UUID, resident: Resident, request: Request
+    booking_id: uuid.UUID, resident: ResidentAny, request: Request
 ) -> dict[str, Any]:
     now, tz = utcnow(), _tz(request)
     async with request.app.state.maker() as db:

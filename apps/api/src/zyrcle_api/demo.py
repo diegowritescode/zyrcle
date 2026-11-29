@@ -18,7 +18,7 @@ from zyrcle_protocol import qr_payload
 
 from .auth import utcnow
 from .collection import bag_view
-from .deps import Resident, Service
+from .deps import Resident, ResidentAny, Service
 from .domain.session_machine import State
 from .errors import SessionError
 from .models import Bag, Collection, Container, Device
@@ -101,7 +101,7 @@ async def items(simulator: Simulator) -> list[dict[str, Any]]:
 async def drop(
     session_id: uuid.UUID,
     body: DropIn,
-    resident: Resident,
+    resident: ResidentAny,
     service: Service,
     simulator: Simulator,
     request: Request,
