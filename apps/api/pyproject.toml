@@ -39,7 +39,7 @@ zyrcle-api = "zyrcle_api.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-zyrcle_api = ["contracts/*.json"]
+zyrcle_api = ["contracts/*.json", "fonts/*.ttf", "fonts/*.txt"]
 
 [tool.ruff]
 line-length = 100

@@ -177,12 +177,13 @@ def render_html(
         parts.insert(
             1,
             '<p style="margin:8px 0 24px;font-size:32px;font-weight:700;letter-spacing:6px;'
-            f'font-family:ui-monospace,Menlo,monospace;color:#064E3B">{html.escape(code)}</p>',
+            f'font-family:ui-monospace,Menlo,monospace;color:#1E4D22">{html.escape(code)}</p>',
         )
     return (
         '<div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;'
         'max-width:480px;margin:0 auto;padding:24px;color:#0F172A">'
-        '<p style="margin:0 0 24px;font-size:20px;font-weight:700;color:#10B981">Zyrcle</p>'
+        '<p style="margin:0 0 24px;font-size:22px;font-weight:800;letter-spacing:-0.5px;'
+        'color:#102117"><span style="color:#84CC16">&#9679;</span>&nbsp;zyrcle</p>'
         f'<h1 style="margin:0 0 16px;font-size:20px">{html.escape(title)}</h1>'
         + "".join(parts)
         + f'<p style="margin:24px 0 0;font-size:13px;color:#64748B">{html.escape(footer)}</p></div>'
