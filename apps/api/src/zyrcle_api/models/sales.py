@@ -118,7 +118,8 @@ class Settlement(Base):
     created_at: Mapped[datetime] = _now()
 
 
-TICKET_SCAN_STATUSES = ("read", "failed")
+# `kept`: a photo stored as evidence without reading it, as a center sends (docs/adr/0048).
+TICKET_SCAN_STATUSES = ("read", "failed", "kept")
 
 
 class TicketScan(Base):
