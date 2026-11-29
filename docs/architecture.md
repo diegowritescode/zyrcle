@@ -251,7 +251,7 @@ A breach opens an incident for the operator. Nothing is settled from a bag with 
 | Operator | VPS key file | Treasury `OPERATOR_ROLE`: recording seed capital and sales, the advance limits, settling or refunding redemptions. It also sends the certificate anchors |
 | Guardian | VPS key file (`GUARDIAN_KEY_PATH`) | The AccountFactory's guardian: starts and cancels recoveries (48-hour wait), relays payments the phone signed, deploys accounts. It is still the oracle key until runbook 9.13 gives it its own |
 | Safe, 2 of 3 | ZyrcleChain contract | Every admin power since 2026-11-23: the admin of the NativeMinter, ContractDeployerAllowList, FeeManager and RewardManager precompiles, the owner of the validator manager and of its proxy admin, and `DEFAULT_ADMIN_ROLE` of the Treasury and the AccountFactory. Each change is a proposal signed by two owners ([flow](flows.md#signing-a-safe-proposal)); executed proposals are kept in `infra/l1/safe/` |
-| L1 admin | VPS key file | No power since the handover. It keeps the genesis float that pays gas for the backend's keys (runbook 9.12) and leaves the VPS once that float has another holder |
+| L1 admin | Diego's offline inventory (off the VPS since 2026-11-29) | No power since the handover, and no gas float since 2026-11-29: the float went to Diego's Core wallet, which tops up the backend's keys (runbook 9.12, ADR 0040 amendment) |
 | P-Chain key | Key file (`zyrcle-pchain.pk`) | Signs P-Chain transactions, such as topping up the validator's balance. Not an EVM account, so it stays out of the Safe; ADR 0040 keeps it offline |
 
 ## 10. Operations

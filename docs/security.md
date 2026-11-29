@@ -54,9 +54,9 @@ cd chain && ../.slither/bin/slither . --filter-paths "test|lib|dependencies" --e
   (ADR 0028, 0040).
 - The oracle and operator keys are hot: files on the VPS, mounted into the API. Whoever controls the
   server can use them within the limits above.
-- The L1 admin key, which held every admin power until the handover, is still on the VPS. It holds
-  none now, only the genesis gas float (about 48 ZYR); ADR 0040 moves it off once the float has
-  another holder.
+- The L1 admin key, which held every admin power until the handover, left the VPS on 2026-11-29
+  (ADR 0040, amendment). Its gas float is in Diego's Core wallet; the hot keys are topped up from
+  there.
 - The P-Chain key that funds the validator is a single key, still on the VPS; it is not an EVM
   account and cannot move to the Safe (ADR 0040 and its amendment).
 - The demo router publishes live QR codes; a pilot with real containers must run without it

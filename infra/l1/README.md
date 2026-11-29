@@ -40,7 +40,7 @@ Own Avalanche L1 on Fuji. Native coin **ZYR, 1 ZYR = 1 COP**. Design and reasons
 | Validator manager (PoA) | `0x0Feedc0de0000000000000000000000000000000`, a transparent proxy; its proxy admin is `0xa0Affe1234567890aBcDEF1234567890ABCdEf34` |
 | Validator | `NodeID-LEXURXpvabdwVCyUZeTUKLFPf2won5DXp`, weight 100, 4.7 AVAX fee balance at the conversion, lasting until about 2027-03-09 |
 | Admin Safe, 2 of 3 (precompiles' admin, owner of the validator manager and its proxy admin, Treasury and AccountFactory admin) | `0x607c011C6921eA75C1e38223a5E5514eDbA7E43b`, since 2026-11-23 ([ADR 0040](../../docs/adr/0040-keys-guardian-and-multisig.md)) |
-| L1 admin key | `0xfdDD10F3BB701dCB21bF711bf3d28f96FA9a2f7d`: created the chain and held every admin power until 2026-11-23; now none. It keeps the rest of the genesis float (about 48 ZYR), which pays gas for the backend's keys |
+| L1 admin key | `0xfdDD10F3BB701dCB21bF711bf3d28f96FA9a2f7d`: created the chain and held every admin power until 2026-11-23; now none. Its genesis float went to Diego's Core wallet on 2026-11-29 and the key left the VPS for the offline inventory ([ADR 0040](../../docs/adr/0040-keys-guardian-and-multisig.md), amendment). |
 | P-Chain key | `P-fuji1n3qzgzxfxjk05qss6hjvgmhd94wa3tvsw0ygch`: created the subnet, the chain and the L1, and tops up the validator's balance |
 
 All IDs are also in `fuji.env`. The read-only smoke test checks that `ADMIN_ADDRESS` is the admin of

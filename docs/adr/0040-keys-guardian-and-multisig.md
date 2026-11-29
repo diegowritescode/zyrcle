@@ -83,4 +83,15 @@ every signed payment, also shared the oracle key (ADR 0028 asked to separate it)
   about 2027-03-09). It holds no EVM power. Moving it offline between top-ups is a step for Diego to
   decide; until then it is covered by the encrypted off-site copy of the key files (ADR 0034) once
   that copy is switched on.
-
+- **2026-11-29, Claude (the admin key leaves the VPS):** the L1 admin key held no power, only the
+  genesis gas float (47.63 ZYR), and paid the gas of `safe exec`. Diego chose his Core wallet,
+  `0xEBf748F482367cDe60c53abBae3Bd4e130eD656F`, one of the Safe's owners, as the float's new holder:
+  topping up a hot key then takes one signature from his computer, while the admin powers stay in
+  the Safe. The Safe itself was the other option; every top-up would have needed two signatures,
+  which is a lot for test ZYR that only pays gas. `safe exec` takes any funded key file, so the
+  operator key pays it now. Before anything moved, the copy in Diego's offline inventory was checked
+  to be byte-identical to the VPS's (same sha256, same address), and the encrypted keys bundle in R2
+  already held it. Then 47.62 ZYR went to the Core wallet (`0x264e2a6ffaded20ba42e4533442dbc25f585c19c602c78d2a7db2e8d481ff6fd`, block 61; the
+  admin key keeps about 0.013 ZYR) and `~/.avalanche-cli/key/zyrcle-l1-admin.pk` was deleted from the
+  VPS. Nothing else on the server used it. Diego approved both on 2026-11-29: "manda los ZYR a mi
+  Core y borra la llave".

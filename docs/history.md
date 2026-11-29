@@ -316,6 +316,16 @@ merged and deployed ("confirmo el adr 0047, une la #6 y despliega"). Pull reques
 `main` as `da7343f` after its nine CI jobs passed, and production ran it from 02:57 UTC, with a
 backup first and no migration. The same deploy brought the fixed `backup.sh --check` to the server.
 
+## 2026-11-29: the admin key leaves the server
+
+The L1 admin key had held no power since the Safe took them on 2026-11-23, only the genesis gas
+float. With Diego's approval ("manda los ZYR a mi Core y borra la llave") the float, 47.62 ZYR, went
+to his Core wallet, one of the Safe's owners, and the key file was deleted from the VPS after its
+offline copy was checked to be identical ([ADR 0040](adr/0040-keys-guardian-and-multisig.md),
+amendment). The command line on the VPS first needed its virtualenv refreshed from the locked
+requirements: it lacked `openpyxl`, added in M21. Hot keys are now topped up from the Core wallet,
+and `safe exec` is paid by the operator key.
+
 ## Where the old things are
 
 | What | Where |

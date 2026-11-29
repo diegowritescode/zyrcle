@@ -220,8 +220,8 @@ M17 Keys: own guardian key, admin powers behind a multisig
   too. On 2026-11-23, with Diego's approval, the Safe `0x607c011C6921eA75C1e38223a5E5514eDbA7E43b`
   was deployed with his Core wallet, his phone's MetaMask and a paper key, threshold two, and the
   five-step handover ran: the Safe holds the eight powers and the L1 admin key none. The signed
-  proposals are in `infra/l1/safe/`. The admin key stays on the VPS only for its genesis ZYR, used
-  as gas, until that float has another holder. Naming a new guardian is now a Safe proposal
+  proposals are in `infra/l1/safe/`. The admin key stayed on the VPS only for its genesis ZYR, used
+  as gas, until 2026-11-29, when the float went to Diego's Core wallet and the key file was deleted. Naming a new guardian is now a Safe proposal
   (`safe propose --what guardian`).
 
 ### What block 3 still waits for

@@ -595,7 +595,7 @@ This section lists names and locations only. The repository holds no secret valu
 | Key | Location | Public address ([fuji.env](../infra/l1/fuji.env)) | What it controls | If it leaks |
 |---|---|---|---|---|
 | Admin Safe owners (three) | Diego's Core wallet, his phone's MetaMask, and a paper key kept apart from both | `0xEBf748F482367cDe60c53abBae3Bd4e130eD656F`, `0xA8a526391635612Ec250a78C8AaAdD8a78421646`, `0x8548277163d01F6225dD01BE740C86d286FD8C6F` (`SAFE_OWNERS`) | Any two of them sign for the Safe `0x607c011C6921eA75C1e38223a5E5514eDbA7E43b` (`SAFE`), which since 2026-11-23 holds every admin power: admin of the NativeMinter, ContractDeployerAllowList, FeeManager and RewardManager precompiles; owner of the validator manager and of its proxy admin; `DEFAULT_ADMIN_ROLE` of the Treasury and of the AccountFactory ([ADR 0040](adr/0040-keys-guardian-and-multisig.md), runbook 9.14). | One owner key alone can do nothing. Two can mint ZYR outside the Treasury's backing rule, change fees, allow any deployer, grant Treasury roles, replace the guardian and change the validator set. Losing two of the three locks these powers for good. A Safe owner can be replaced by a Safe transaction; the repository has no command or procedure for it. |
-| L1 admin | `~/.avalanche-cli/key/zyrcle-l1-admin.pk` on the VPS | `0xfdDD10F3BB701dCB21bF711bf3d28f96FA9a2f7d` (`L1_ADMIN`) | No admin power since 2026-11-23: it is off every precompile and renounced its contract roles. It holds the rest of the genesis float (about 48 ZYR), which `chain fund` sends to the backend's keys for gas (runbook 9.12), and it pays the gas of `safe exec`. ADR 0040 moves it off the VPS once that float has another holder. | The holder can spend the float. It cannot mint, deploy contracts, change fees, roles or validators. |
+| L1 admin | Off the VPS since 2026-11-29: Diego's offline inventory (`~/zyrcle-ops/keys/zyrcle-l1-admin.pk`) and the encrypted keys bundles in R2 made before that day | `0xfdDD10F3BB701dCB21bF711bf3d28f96FA9a2f7d` (`L1_ADMIN`) | No admin power since 2026-11-23: it is off every precompile and renounced its contract roles. On 2026-11-29 its genesis float (47.62 ZYR) went to Diego's Core wallet, which now funds the backend's keys (runbook 9.12); it keeps about 0.013 ZYR ([ADR 0040](adr/0040-keys-guardian-and-multisig.md), amendment). | The holder can spend the dust left on it. It cannot mint, deploy contracts, change fees, roles or validators. |
 | P-Chain key | `~/.avalanche-cli/key/zyrcle-pchain.pk` on the VPS | `P-fuji1n3qzgzxfxjk05qss6hjvgmhd94wa3tvsw0ygch` (`PCHAIN_OWNER`) | Signs P-Chain transactions with `platform-cli`: subnet, chain, conversion to L1, validator balance ([ADR 0021](adr/0021-l1-operations.md)). Holds the test AVAX that funds the validator. | The holder can spend its test AVAX. What else it controls after the L1 conversion is not in the repository. |
 | Treasury operator | `~/.avalanche-cli/key/zyrcle-operator.pk`, mounted into `api` at `/run/secrets/operator.key` | `0x528815e03Aa80b045B32840f3e26B394D0838d0d` | `OPERATOR_ROLE`: `recordSeedCapital`, `recordSale`, `setAdvanceLimits`. The backend uses it only after a named operator confirms the bank match ([ADR 0013](adr/0013-sale-and-settlement.md)). | The holder can record fake sales or seed capital and back new ZYR with them. The Safe can revoke the role with one proposal (runbook 9.4); every sale carries its evidence hash, and the bank reconciliation would not match (ADR 0013). It can also raise the advance limits (`setAdvanceLimits` in [Treasury.sol](../chain/src/Treasury.sol)). |
 | Treasury oracle, also the AccountFactory guardian | `~/.avalanche-cli/key/zyrcle-oracle.pk`, mounted into `api` at `/run/secrets/oracle.key` and, through `GUARDIAN_KEY_PATH`, at `/run/secrets/guardian.key` | `0xd3cBCecC587Bd5f9504bFdea1D3B7e198E66ca50` (`TREASURY_ORACLE`, `ACCOUNT_GUARDIAN`) | `ORACLE_ROLE`: `payAdvance`, `settleResidents`, `payCollector`, `payHost`. As guardian it starts and cancels recoveries and relays signed payments. It is on the ContractDeployerAllowList so it can deploy accounts. | It can pay at most the daily cap per resident address until the Safe pauses the Treasury; it cannot raise `backing` ([ADR 0007](adr/0007-on-chain-treasury.md)). It can start a recovery on any account, which takes effect after 48 hours unless the owner cancels ([ADR 0010](adr/0010-smart-accounts-and-recovery.md)). The Safe can replace the guardian with one proposal. ADR 0040 gives the guardian its own key; runbook 9.13 has not run yet. |
@@ -604,7 +604,8 @@ This section lists names and locations only. The repository holds no secret valu
 
 The oracle and operator keys pay gas in ZYR. They are funded with `chain fund` from the L1 admin's
 genesis float (100 ZYR at genesis): about 5 ZYR each on 2026-11-22 and 20 more each on 2026-11-23
-(runbook 9.12). After the handover the admin key held about 48 ZYR. Nothing funds them
+(runbook 9.12). After the handover the admin key held about 48 ZYR; on 2026-11-29 that float moved to
+Diego's Core wallet (`0xEBf7…656F`), which tops the keys up from his computer. Nothing funds them
 automatically; see section 10.
 
 ### 6.2 Secrets in `deploy/.env`
@@ -1075,7 +1076,7 @@ machine and paste the `0x…` it prints) and pass it to `safe propose --what cal
    ```
    The file lands in `~/.avalanche-cli/key/` as `0600`. Add it to the offline inventory
    ([ADR 0022](adr/0022-keys-secrets-and-production-changes.md)).
-3. **Give it gas.** Send it a few ZYR from the L1 admin's float with `chain fund` (runbook 9.12).
+3. **Give it gas.** Diego sends it a few ZYR from his Core wallet (runbook 9.12).
 4. **Move the role.** Two proposals, one after the other (each carries the Safe's nonce, so make the
    second after the first has run). The role is `OPERATOR_ROLE` or `ORACLE_ROLE`:
    ```bash
@@ -1376,18 +1377,28 @@ From outside the VPS ([ADR 0033](adr/0033-error-reports-and-uptime.md)):
 
 The oracle key (advances, and as guardian it relays payments and deploys accounts) and the operator
 key (sales, settlements, certificate anchors) pay gas in ZYR, and so will a separate guardian key
-after runbook 9.13. The health report warns under 1 ZYR (runbook 9.11). Send gas from the L1
-admin's float (about 48 ZYR after the handover; the key holds no admin power):
+after runbook 9.13. The health report warns under 1 ZYR (runbook 9.11). Since 2026-11-29 the gas
+float (47.62 ZYR) is in Diego's Core wallet, `0xEBf748F482367cDe60c53abBae3Bd4e130eD656F`, one of
+the Safe's owners; before, it was on the L1 admin key on the VPS
+([ADR 0040](adr/0040-keys-guardian-and-multisig.md), amendment). To top a key up, Diego sends ZYR
+from Core on the ZyrcleChain network (chain id `20261121`, RPC
+`https://rpc.zyrcle.deviego.xyz/ext/bc/<BLOCKCHAIN_ID>/rpc`) to:
+
+| Key | Address |
+|---|---|
+| Oracle (and guardian until runbook 9.13) | `0xd3cBCecC587Bd5f9504bFdea1D3B7e198E66ca50` |
+| Operator | `0x528815e03Aa80b045B32840f3e26B394D0838d0d` |
+
+The balances, from the VPS:
 
 ```bash
-infra/l1/scripts/zyrcle-api-docker.sh chain balance --address 0xfdDD10F3BB701dCB21bF711bf3d28f96FA9a2f7d
-infra/l1/scripts/zyrcle-api-docker.sh chain fund --from-key-file /keys/zyrcle-l1-admin.pk \
-  --to 0xd3cBCecC587Bd5f9504bFdea1D3B7e198E66ca50 --amount-zyr 20      # oracle
-infra/l1/scripts/zyrcle-api-docker.sh chain fund --from-key-file /keys/zyrcle-l1-admin.pk \
-  --to 0x528815e03Aa80b045B32840f3e26B394D0838d0d --amount-zyr 20      # operator
+infra/l1/scripts/zyrcle-api-docker.sh chain balance --address 0xEBf748F482367cDe60c53abBae3Bd4e130eD656F
+infra/l1/scripts/zyrcle-api-docker.sh chain balance --address 0xd3cBCecC587Bd5f9504bFdea1D3B7e198E66ca50
 ```
 
-It is a transaction on Fuji and needs Diego's approval. The float is finite. The Safe, as the
+`chain fund --from-key-file` still sends from any key file on the VPS, for a key that has spare gas.
+At the rate of late November 2026 (about 0.05 ZYR a day between both keys) 20 ZYR lasts more than a
+year. The float is finite. The Safe, as the
 NativeMinter's admin, could mint more gas, but that would create ZYR without backing, so it is not
 done.
 
@@ -1405,12 +1416,12 @@ must include commit `fd05fa7`, which added `--what guardian`.
 cd ~/apps/zyrcle && source infra/l1/fuji.env
 W=infra/l1/scripts/zyrcle-api-docker.sh
 $W keys new --out /keys/zyrcle-guardian.pk          # prints only the new address
-$W chain fund --from-key-file /keys/zyrcle-l1-admin.pk --to <new address> --amount-zyr 10
+# Diego sends <new address> 10 ZYR from his Core wallet (runbook 9.12).
 # One proposal, two calls: the new guardian on the deployer allow list, then named in the factory.
 $W safe propose --safe $SAFE --what guardian --guardian <new address> --multisend $SAFE_MULTISEND \
    --out ../../infra/l1/safe/3-guardian.json
 # Two owners sign infra/l1/safe/3-guardian.json (runbook 9.14), then:
-$W safe exec --proposal ../../infra/l1/safe/3-guardian.json --key-file /keys/zyrcle-l1-admin.pk
+$W safe exec --proposal ../../infra/l1/safe/3-guardian.json --key-file /keys/zyrcle-operator.pk
 sed -i "s|^GUARDIAN_KEY_PATH=.*|GUARDIAN_KEY_PATH=$HOME/.avalanche-cli/key/zyrcle-guardian.pk|" deploy/.env
 git checkout <deployed sha>                         # deploy.sh wants the deployed commit
 deploy/deploy.sh <deployed sha> <deployed web sha>  # the API now relays with the new key
@@ -1461,9 +1472,10 @@ Commands run on the VPS through the wrapper (`W=infra/l1/scripts/zyrcle-api-dock
 
    The page and the command check that each signature is an owner's over that exact proposal; the
    Safe checks again on chain.
-3. **Execute** from the VPS. The key file only pays the gas; today the L1 admin key's float does:
+3. **Execute** from the VPS. The key file only pays the gas, and cannot change what was signed;
+   since the L1 admin key left the VPS (2026-11-29), the operator key does:
    ```bash
-   $W safe exec --proposal ../../infra/l1/safe/<n>-<name>.json --key-file /keys/zyrcle-l1-admin.pk
+   $W safe exec --proposal ../../infra/l1/safe/<n>-<name>.json --key-file /keys/zyrcle-operator.pk
    ```
    It refuses a proposal whose hash does not match the Safe's, or whose nonce the Safe has passed:
    proposals run one at a time, so make the next one only after this one has run.
@@ -1481,8 +1493,9 @@ admin), `safe propose --what revoke` signed and executed
 precompiles in one MultiSendCallOnly batch), and `safe renounce` (the admin key gives up its
 Treasury and AccountFactory roles). Checked on the public RPC afterwards: the Safe holds the eight
 powers, the L1 admin key none, and the Treasury still mints (ADR 0040, amendment). A new chain
-repeats these commands with its own admin key. Still pending: the admin key leaves the VPS once its
-gas float has another holder (runbook 9.12).
+repeats these commands with its own admin key. On 2026-11-29 the admin key left the VPS: its gas
+float went to Diego's Core wallet (`0x264e2a6f…f6fd`) and the file was deleted, with copies in
+the offline inventory and the encrypted R2 bundles made before that day.
 
 ## 10. Known gaps and risks
 
@@ -1517,7 +1530,8 @@ Each item is checked against the repository.
 
 - **Gas is a finite float.** The operator and oracle keys pay gas from the L1 admin's 100-ZYR
   genesis float: about 5 ZYR each on 2026-11-22 and 20 more each on 2026-11-23 (runbook 9.12),
-  leaving the admin key about 48 ZYR after the handover. At the 2026-11-22 gas price (175 gwei) a
+  leaving the admin key about 48 ZYR after the handover, which went to Diego's Core wallet on
+  2026-11-29. At the 2026-11-22 gas price (175 gwei) a
   payout or settlement transaction costs a few hundredths of a ZYR. Nothing refills them
   automatically; the health report warns under 1 ZYR, and the Treasury cannot mint gas for its own
   keys.
@@ -1525,8 +1539,6 @@ Each item is checked against the repository.
   API ([ADR 0013](adr/0013-sale-and-settlement.md)). The oracle key is also the guardian and is on
   the deployer allow list: compose mounts a separate `guardian.key`, but `GUARDIAN_KEY_PATH` still
   points at the oracle key until runbook 9.13 runs.
-- **The L1 admin key is still on the VPS.** It holds no admin power, only the gas float; ADR 0040
-  moves it off once the float has another holder.
 - **Admin changes need two of three signers.** Since 2026-11-23 the Safe holds every admin power
   (runbook 9.14); an emergency pause of the Treasury also needs two signatures and a few minutes.
   Losing two of the three owner keys would lock these powers for good.
