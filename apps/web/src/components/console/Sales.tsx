@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { Sale, SaleLine, TicketScan } from "@/console/api";
 import { TicketScanCard } from "./TicketScan";
 import { BankStatementCard } from "./BankStatement";
+import { CenterPurchases } from "./CenterPurchases";
 import { useConsole } from "@/console/context";
 import { Empty, Loading, Section } from "./shared";
 import { failed } from "@/console/format";
@@ -31,6 +32,7 @@ export function Sales() {
     const [prefill, setPrefill] = useState<TicketScan | null>(null);
     return (
         <div className="space-y-6">
+            <CenterPurchases />
             <TicketScanCard onUse={setPrefill} />
             <NewSale prefill={prefill} />
             <BankStatementCard />

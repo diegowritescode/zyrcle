@@ -100,6 +100,7 @@ function CenterCard({ center, sites }: { center: Center; sites: SiteRow[] }) {
                     </Select>
                 )}
             </div>
+            <CenterStaffList center={center} />
             <Table>
                 <TableHeader>
                     <TableRow>
@@ -151,5 +152,73 @@ function CenterPriceRow({ center, material, suggested }: { center: Center; mater
                 <Button size="sm" variant="outline" disabled={value === "" || Number(value) === current?.cop_per_kg} onClick={() => save(Number(value), "manual")}>Guardar</Button>
             </TableCell>
         </TableRow>
+    );
+}
+
+/** The center's staff who register its purchases in the portal at /center (docs/adr/0048). */
+function CenterStaffList({ center }: { center: Center }) {
+    const { api } = useConsole();
+    const queryClient = useQueryClient();
+    const staff = useQuery({ queryKey: ["op", "centers", center.id, "users"], queryFn: () => api.centerUsers(center.id) });
+    const [email, setEmail] = useState("");
+    const [name, setName] = useState("");
+    const refresh = () => queryClient.invalidateQueries({ queryKey: ["op", "centers", center.id, "users"] });
+
+    const add = async () => {
+        try {
+            await api.addCenterUser(center.id, email.trim(), name.trim());
+            toast.success(`${name.trim()} ya puede entrar al portal en /center con su correo`);
+            setEmail("");
+            setName("");
+            await refresh();
+        } catch (e) {
+            failed(e);
+        }
+    };
+    const setActive = async (id: string, active: boolean) => {
+        try {
+            await api.updateCenterUser(id, { active });
+            await refresh();
+        } catch (e) {
+            failed(e);
+        }
+    };
+
+    return (
+        <div className="mb-4 rounded-lg bg-eco-forest/5 p-3">
+            <p className="text-sm font-medium text-eco-forest mb-2">Personal que registra compras en el portal</p>
+            {(staff.data ?? []).length === 0 && <p className="text-sm text-eco-forest/60 mb-2">Nadie todavía.</p>}
+            <ul className="space-y-1 mb-3">
+                {(staff.data ?? []).map((u) => (
+                    <li key={u.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                        <span className={u.active ? "" : "line-through text-eco-forest/50"}>
+                            {u.name} · {u.email}
+                        </span>
+                        <Button size="sm" variant="ghost" onClick={() => setActive(u.id, !u.active)}>
+                            {u.active ? "Desactivar" : "Activar"}
+                        </Button>
+                    </li>
+                ))}
+            </ul>
+            <form
+                className="flex flex-wrap items-end gap-2"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    if (email.trim() && name.trim()) add();
+                }}
+            >
+                <div className="space-y-1">
+                    <Label htmlFor={`staff-name-${center.id}`}>Nombre</Label>
+                    <Input id={`staff-name-${center.id}`} value={name} onChange={(e) => setName(e.target.value)} className="w-40" />
+                </div>
+                <div className="space-y-1">
+                    <Label htmlFor={`staff-email-${center.id}`}>Correo</Label>
+                    <Input id={`staff-email-${center.id}`} type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-56" />
+                </div>
+                <Button type="submit" size="sm" variant="outline" disabled={!email.trim() || !name.trim()}>
+                    Agregar persona
+                </Button>
+            </form>
+        </div>
     );
 }
