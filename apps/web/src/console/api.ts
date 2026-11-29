@@ -165,6 +165,39 @@ export interface SiteRow {
 }
 
 /** A collection center and what it pays per material (docs/adr/0037). */
+/** A person at a collection center who registers its purchases in the portal (docs/adr/0048). */
+export interface CenterStaff {
+    id: string;
+    center_id: string;
+    email: string;
+    name: string;
+    active: boolean;
+    added_by: string;
+    last_login_at: string | null;
+    created_at: string;
+}
+
+/** A purchase a center registered: a draft until an operator accepts or rejects it. */
+export interface CenterPurchase {
+    id: string;
+    center_id: string;
+    submitted_by: string;
+    ticket_ref: string;
+    bought_on: string;
+    lines: { bag: string; buyer_g: number; amount_cop: number; material?: string | null; bag_g?: number | null; bag_status?: string | null }[];
+    total_cop: number;
+    status: "draft" | "accepted" | "rejected";
+    stage: "draft" | "accepted" | "rejected" | "paid";
+    reason: string | null;
+    reviewed_at: string | null;
+    paid_at: string | null;
+    created_at: string;
+    center_name?: string | null;
+    ticket_scan_id?: string;
+    reviewed_by?: string | null;
+    sale_id?: string | null;
+}
+
 export interface Center {
     id: string;
     name: string;
@@ -232,7 +265,7 @@ export interface ContainerBalance {
     open_incidents: number;
 }
 
-const json = (method: string, body?: unknown): RequestInit => ({
+export const json = (method: string, body?: unknown): RequestInit => ({
     method,
     body: body === undefined ? undefined : JSON.stringify(body),
 });
@@ -260,8 +293,10 @@ export interface ReportingIn {
     monthly_goal_kg: number | null;
 }
 
-export function operatorApi(token: string | null, onUnauthorized: () => void) {
-    async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+/** A JSON call to the API with a session token; a 401 on a signed-in session signs out. Shared by
+ * the console and the collection center portal (docs/adr/0048). */
+export function apiCaller(token: string | null, onUnauthorized: () => void) {
+    return async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
         let res: Response;
         try {
             res = await fetch(`${API_URL}${path}`, {
@@ -284,7 +319,11 @@ export function operatorApi(token: string | null, onUnauthorized: () => void) {
             throw new OperatorApiError(res.status, typeof detail === "string" ? detail : JSON.stringify(detail), body?.detail?.code);
         }
         return body as T;
-    }
+    };
+}
+
+export function operatorApi(token: string | null, onUnauthorized: () => void) {
+    const call = apiCaller(token, onUnauthorized);
 
     /** A file the API sends as an attachment, with the name it gave it (docs/adr/0045). */
     async function file(path: string): Promise<DownloadedFile> {
@@ -374,6 +413,14 @@ export function operatorApi(token: string | null, onUnauthorized: () => void) {
 
         prices: () => call<Price[]>("/v1/operator/prices"),
         setPrice: (material: string, cop_per_kg: number) => call<Price>(`/v1/operator/prices/${material}`, json("PUT", { cop_per_kg })),
+
+        purchases: (status?: CenterPurchase["status"]) => call<CenterPurchase[]>(`/v1/operator/purchases${status ? `?status=${status}` : ""}`),
+        acceptPurchase: (id: string) => call<{ purchase: CenterPurchase; sale: Sale }>(`/v1/operator/purchases/${id}/accept`, json("POST")),
+        rejectPurchase: (id: string, reason: string) => call<CenterPurchase>(`/v1/operator/purchases/${id}/reject`, json("POST", { reason })),
+        ticketImage: (scanId: string) => file(`/v1/operator/ticket-scans/${scanId}/image`),
+        centerUsers: (centerId: string) => call<CenterStaff[]>(`/v1/operator/centers/${centerId}/users`),
+        addCenterUser: (centerId: string, email: string, name: string) => call<CenterStaff>(`/v1/operator/centers/${centerId}/users`, json("POST", { email, name })),
+        updateCenterUser: (id: string, patch: { name?: string; active?: boolean }) => call<CenterStaff>(`/v1/operator/center-users/${id}`, json("PATCH", patch)),
 
         operators: () => call<OperatorAccount[]>("/v1/operator/operators"),
         addOperator: (email: string, name: string, role: "admin" | "operator") => call<OperatorAccount>("/v1/operator/operators", json("POST", { email, name, role })),

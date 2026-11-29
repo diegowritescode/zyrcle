@@ -10,6 +10,7 @@ import Index from "./pages/Index";
 // The landing page loads first; the rest (charts, QR scanner, QR drawing) load when visited.
 const Sites = lazy(() => import("./pages/Sites"));
 const Console = lazy(() => import("./pages/Console"));
+const CenterPortal = lazy(() => import("./pages/CenterPortal"));
 const CertificatePage = lazy(() => import("./pages/CertificatePage"));
 const Legal = lazy(() => import("./pages/Legal"));
 const Multisig = lazy(() => import("./pages/Multisig"));
@@ -39,6 +40,7 @@ const App = () => (
               <Route path="/" element={<Index />} />
               <Route path="/sites" element={<Sites />} />
               <Route path="/console" element={<Console />} />
+              <Route path="/center" element={<CenterPortal />} />
               <Route path="/multisig" element={<Multisig />} />
               {/* An address saved or shared before sites existed; the API's aliases are gone (docs/adr/0011). */}
               <Route path="/residence" element={<Navigate to="/sites" replace />} />
