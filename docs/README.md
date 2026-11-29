@@ -7,7 +7,7 @@ the same commit.
 > Status on 2026-11-27: v1 blocks 1 and 2 (M1 to M7) and block 3 (M8 to M17) are deployed; in block
 > 4, M18 (participant) and M19 (collector) are deployed (2026-11-26, commit `72a875b`), M20 (host)
 > and M21 (merchant) and M23 (the old `residence` names removed) are deployed (2026-11-27;
-> production runs `da7343f` since 2026-11-29, with nginx 1.31 and Node 26), and M22 is planned. Production: the web app at `https://zyrcle.deviego.xyz`, the API at
+> production runs `da7343f` since 2026-11-29, with nginx 1.31 and Node 26), and M22 (the collection center portal, [ADR 0048](adr/0048-center-portal.md)) is built and not deployed yet. Production: the web app at `https://zyrcle.deviego.xyz`, the API at
 > `https://zyrcle-backend.deviego.xyz`, one VPS with Docker Compose, and ZyrcleChain v2, an
 > Avalanche L1 on Fuji whose admin powers are held by a 2-of-3 Safe.
 
