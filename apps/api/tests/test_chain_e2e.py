@@ -108,8 +108,10 @@ async def test_advances_are_capped_and_never_paid_twice(app, client, devices, re
         row = await db.get(Payout, payout.id)
         row.status = "pending"
         await db.commit()
+    # The app's own payout worker runs alongside and may claim the row before this call does: it
+    # passes through `submitting` either way. What matters is that it ends confirmed, paid once.
     await app.state.payouts.run_once()
-    again = await payout_of(app, session["id"])
+    again = await wait_payout(app, session["id"])
     assert again.status == "confirmed"
     assert await chain_env["chain"].balance_wei(resident["address"]) == 5_000 * WEI_PER_COP
 
