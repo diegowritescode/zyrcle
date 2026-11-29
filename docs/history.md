@@ -298,6 +298,19 @@ images of `66f3f00` went to production on 2026-11-29 at 00:43 UTC, with a backup
 migration: the web app is served by nginx 1.31.7, every page and security header answered as
 before, and the four demo containers came back online.
 
+## 2026-11-29: backups leave the server
+
+Diego set up the off-site copies of [ADR 0034](adr/0034-encrypted-off-site-backups.md) himself,
+following a step-by-step guide: a Cloudflare R2 bucket `zyrcle-backups` with lifecycle and lock
+rules (30 days for `db/`, 84 for `keys/`), a token for that bucket only, and an `age` key pair made
+on his Mac. He placed the five `OFFSITE_*` settings on the server and ran `offsite.sh`. They were
+checked without printing any value. The first restore drill passed: the copy downloaded from R2
+decrypted on the Mac to the exact bytes of the server's dump, and it restored into a throwaway
+database at migration `0018`. The drill also found a bug in `backup.sh --check`, which asked a
+socket that the image's temporary init server already answers, before the database exists; it now
+waits over TCP and removes its container when it fails. With Diego's approval ("si, programa el
+cron y sube todo a main") the daily copy runs from cron at 03:40 UTC.
+
 ## Where the old things are
 
 | What | Where |

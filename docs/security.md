@@ -61,9 +61,9 @@ cd chain && ../.slither/bin/slither . --filter-paths "test|lib|dependencies" --e
   account and cannot move to the Safe (ADR 0040 and its amendment).
 - The demo router publishes live QR codes; a pilot with real containers must run without it
   (ADR 0028).
-- One VPS and one validator. The encrypted off-site copy is built (ADR 0034) but waits for its
-  bucket and age key, so on 2026-11-23 the backups still stay on the same machine.
-- The off-site keys bundle will hold every key on the server and `deploy/.env`, encrypted; whoever
+- One VPS and one validator. Since 2026-11-29 the backups also go, encrypted, to Cloudflare R2
+  every night (ADR 0034), so losing the VPS loses at most a day of data.
+- The off-site keys bundle holds every key on the server and `deploy/.env`, encrypted; whoever
   had both a bundle and the private age key would hold the backend's keys, not the Safe's owners.
 - Ticket photos go to Anthropic to be read, once its key is set (ADR 0038). They show a collection
   center's ticket, not participants; the photo, the reading and who accepted it stay in the database.

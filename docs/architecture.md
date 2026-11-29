@@ -71,9 +71,9 @@ flowchart TB
     Co -->|sealed bags| CC -->|COP| BK -.->|statement uploaded by the operator| W
 ```
 
-Dashed arrows are reads, checks, reports, copies and standing powers, not the main path. Sentry,
-the off-site bucket and the Anthropic API are wired but stay off until their accounts exist
-(section 12).
+Dashed arrows are reads, checks, reports, copies and standing powers, not the main path. The
+Anthropic API is wired but stays off until its account exists (section 12); Sentry has been on
+since 2026-11-26 and the off-site bucket since 2026-11-29.
 
 ## 1. Problem
 
@@ -273,7 +273,7 @@ A breach opens an incident for the operator. Nothing is settled from a bag with 
   14 days, and a dump before every migration. `offsite.sh` encrypts the newest dump daily, and
   every Sunday the validator identity, the key files and `deploy/.env`, with `age` to a public key
   whose private half only Diego holds, then copies them to an S3-compatible bucket (Cloudflare R2)
-  with `rclone`. Proven in CI against a stand-in bucket; off until the bucket exists.
+  with `rclone`. Proven in CI against a stand-in bucket; on since 2026-11-29, with a first restore drill that day.
 - **Deploys** ([ADR 0032](adr/0032-deploys-pinned-recorded-and-backed-up.md)): images are published
   only for commits whose CI passed, the end-to-end journeys included; `deploy.sh` runs them by
   digest, refuses a checkout that is not the deployed commit, and records each deploy in

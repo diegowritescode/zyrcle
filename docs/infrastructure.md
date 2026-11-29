@@ -115,7 +115,7 @@ flowchart TB
   keys -.->|"oracle.key, operator.key, guardian.key, read-only"| api
   peers <-->|"P2P 9651, published"| l1node
   pg -.->|"backup.sh: pg_dump"| backups
-  backups -.->|"offsite.sh, age-encrypted<br/>not configured yet"| r2[("Cloudflare R2 bucket")]
+  backups -.->|"offsite.sh, age-encrypted<br/>daily at 03:40 UTC"| r2[("Cloudflare R2 bucket")]
 
   api -->|"HTTPS"| expo["Expo push service"]
   expo --> fcm["FCM for Android<br/>APNs for iOS"]
@@ -180,7 +180,8 @@ flowchart TB
   |---|---|
   | Resend (email), Pinata (IPFS copies), Expo push, the uptime workflow | on |
   | Sentry (error reports), in the API and the web app since 2026-11-26; in the app from the APK built that day | on |
-  | The off-site bucket, Anthropic (ticket reading) | off until Diego opens the accounts and places the keys |
+  | The off-site copies to Cloudflare R2, since 2026-11-29 | on |
+  | Anthropic (ticket reading) | off until Diego opens the account and places the key |
 
 - **No staging environment** is in the repository.
 
@@ -630,7 +631,7 @@ Files derived from these: `deploy/mosquitto/passwd` (hashed broker passwords) an
 | `GITHUB_TOKEN` | Issued by GitHub Actions for each run | The release workflow uses it to push to GHCR (`packages: write`) and, on a manual run, to check that CI passed (`actions: read`). The uptime workflow uses it to open and close issues (`issues: write`). The workflows use no other repository secret. |
 | `SENTRY_DSN_WEB` | GitHub repository variable (not a secret) | The web image's Sentry DSN (project `zyrcle-web`), passed as a build argument. Set on 2026-11-26. |
 | Sentry account | Organization `aiteralabs` (Diego's), projects `zyrcle-api`, `zyrcle-web` and `zyrcle-mobile`, created 2026-11-25 | Its DSNs go in three places, all set on 2026-11-26: `SENTRY_DSN_API` in `deploy/.env`, `SENTRY_DSN_WEB` above, and `EXPO_PUBLIC_SENTRY_DSN` as an EAS variable with visibility sensitive, since builds on the Mac cannot read secret ones ([ADR 0033](adr/0033-error-reports-and-uptime.md)). |
-| Off-site bucket and age key | none yet | A Cloudflare R2 bucket with a lifecycle rule and a lock, a token scoped to it, and an age key pair whose private half only Diego keeps, offline ([ADR 0034](adr/0034-encrypted-off-site-backups.md)). |
+| Off-site bucket and age key | Diego's Cloudflare account, bucket `zyrcle-backups`, since 2026-11-29; the private age key in his offline inventory | A Cloudflare R2 bucket with a lifecycle rule and a lock, a token scoped to it, and an age key pair whose private half only Diego keeps, offline ([ADR 0034](adr/0034-encrypted-off-site-backups.md)). |
 | Anthropic account | none yet | An API key with a monthly spending limit ([ADR 0038](adr/0038-reading-scale-tickets-with-ai.md)). |
 | Pinata account | Pinata; the JWT is in `deploy/.env` | Placed by Diego on 2026-11-23 ([history.md](history.md)). |
 | Expo account and EAS project | `@diegowritescode/zyrcle`, project ID in [app.json](../apps/mobile/app.json) | Builds run on EAS ([ADR 0015](adr/0015-android-builds.md)). |
@@ -1327,15 +1328,16 @@ identity (`staking/` from the node's volume, not the chain data), the key files 
 Both tools run in a container built from `deploy/offsite/Dockerfile`, so nothing is installed on the
 host. The script never deletes remote copies: the bucket's lifecycle rule expires them (30 days for
 dumps, 12 weeks for key bundles, per ADR 0034) and its lock keeps them from early deletion. Without
-its five `OFFSITE_*` settings it says so and exits; on 2026-11-23 the bucket and the age key did not
-exist yet.
+its five `OFFSITE_*` settings it says so and exits. Diego set up the bucket `zyrcle-backups` and the
+age key on 2026-11-29: lifecycle and lock rules of 30 days for `db/` and 84 days for `keys/`, and
+a token that reads and writes that bucket only.
 
 ```bash
 ~/apps/zyrcle/deploy/offsite.sh            # the newest dump now (and the keys bundle on Sundays)
 ~/apps/zyrcle/deploy/offsite.sh --keys     # the keys bundle now
 ```
 
-Cron, once configured and approved: `40 3 * * * $HOME/apps/zyrcle/deploy/offsite.sh >>
+Cron, installed on 2026-11-29 with Diego's approval: `40 3 * * * $HOME/apps/zyrcle/deploy/offsite.sh >>
 $HOME/backups/zyrcle/offsite.log 2>&1`, after the dump at 03:15.
 
 **Restore drill**, on Diego's machine, which holds the private key:
@@ -1487,10 +1489,10 @@ Each item is checked against the repository.
 
 **Data and availability**
 
-- **Off-site copies wait for their bucket.** `deploy/offsite.sh` copies the dumps, the validator
-  identity, the key files and `deploy/.env` off the VPS, encrypted (runbook 9.10), and CI proves the
-  path. It does nothing until Diego sets up the bucket and the age key; until then every copy stays
-  on the machine. Its cron entry is not installed.
+- **Off-site copies are a day behind at most.** Since 2026-11-29, `deploy/offsite.sh` copies the
+  newest dump every night, and the validator identity, the key files and `deploy/.env` every Sunday,
+  encrypted, to Cloudflare R2 (runbook 9.10). Losing the VPS loses what was written since the last
+  03:15 dump. The first restore drill passed on 2026-11-29.
 - **A rollback across a migration loses data.** `deploy.sh` backs up the database before migrating,
   so a bad migration is undone by restoring that dump (runbook 9.10), losing what was written since;
   a downgrade drops the newer tables instead (runbook 9.2).
