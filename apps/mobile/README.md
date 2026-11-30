@@ -43,6 +43,9 @@ through Expo's push service; the app schedules the reminder 10 minutes before ea
 phone itself. Permission is asked in context (after booking a turn, or from Inicio or Cuenta), and
 Android gets one channel per kind (Pagos, Depósitos en revisión, Recordatorios de turno).
 
+Being named collector or merchant pushes `role_granted` on the account channel, which opens Cuenta,
+where the new button is ([ADR 0051](../../docs/adr/0051-everyone-finds-their-part.md)). Cuenta also links to the web's guide (`/guia`).
+
 Cuenta shows whether the server knows where to push, not only whether the OS allows notifications:
 "registrado", or which step failed (the phone's token from Google, Expo's push service, or Zyrcle's
 server) with the error, a button to try again, and a report to Sentry. Each of the first two steps
@@ -98,6 +101,17 @@ the builder" is about the cloud; on the Mac the build reads the file from its fu
 
 Only EAS variables with visibility plain text or sensitive reach a build on the Mac. Secret ones are
 readable only on EAS's servers.
+
+**Publish it** ([ADR 0051](../../docs/adr/0051-everyone-finds-their-part.md)): until the app is on Google Play, people download it from the repository's
+latest GitHub release, whose asset is always `zyrcle.apk`, so the guide, the web's bar and the
+welcome emails keep one link. Build from a commit that is on GitHub, then, with Diego's approval:
+
+```bash
+scripts/release-apk.sh dist-apk/zyrcle-preview-<sha>.apk "Qué cambió, en español"
+```
+
+It refuses an APK not signed with Expo's key, tags the release `android-<versionCode>` and marks it
+latest (runbook 9.15 in [infrastructure.md](../../docs/infrastructure.md)).
 
 ## Deep link
 

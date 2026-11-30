@@ -1174,7 +1174,10 @@ nulls where no price is set.
   [ADR 0042](adr/0042-collector-fill-alerts-and-earnings.md)).
 - It creates the collector, or updates the name, `active` flag and host of an existing one; send
   `active: false` to take the role away. The participant must have signed in at least once.
-- Returns `201` and `{resident_id, address, name, active, host_id}`, also on an update.
+- Returns `201` and `{resident_id, address, name, active, host_id, notified}`, also on an update.
+  `notified` lists how the participant was welcomed when the role started: `email` (the account
+  has a verified email), `push` (its app registered for notifications), both, or `[]` when nobody
+  could be told or the role was already on ([ADR 0051](adr/0051-everyone-finds-their-part.md)).
 - Errors: `404 not_found` (`no participant has signed in with that`, `unknown host`).
 
 **`GET /v1/operator/collectors`** returns that object for every collector, by name.
@@ -1275,7 +1278,7 @@ The worker runs only when the chain and `ZYRCLE_OPERATOR_KEY_FILE` are configure
 
 | Method and path | Body | Returns |
 |---|---|---|
-| `POST /v1/operator/merchants` | `{address, name, nit, host_id?, active?, site_id?, place?, hours?, offer?}`: the participant's account address or phone key; the last four say where participants find it ([ADR 0041](adr/0041-participant-timeline-impact-and-where-to-spend.md)) | 201, `{resident_id, address, name, nit, host_id, active, site_id, place, hours, offer}`, also when it updates an existing merchant (every field is replaced; blank texts become null). The NIT is the KYC reference, checked off line. 404 if nobody signed in with that address, or for an unknown host; 422 if the site is not the merchant's host's |
+| `POST /v1/operator/merchants` | `{address, name, nit, host_id?, active?, site_id?, place?, hours?, offer?}`: the participant's account address or phone key; the last four say where participants find it ([ADR 0041](adr/0041-participant-timeline-impact-and-where-to-spend.md)) | 201, `{resident_id, address, name, nit, host_id, active, site_id, place, hours, offer, notified}`, also when it updates an existing merchant (every field is replaced; blank texts become null). `notified` is how the merchant was welcomed when the role started: `email`, `push`, both or `[]` ([ADR 0051](adr/0051-everyone-finds-their-part.md)). The NIT is the KYC reference, checked off line. 404 if nobody signed in with that address, or for an unknown host; 422 if the site is not the merchant's host's |
 | `GET /v1/operator/merchants` | | Every merchant, by name, in the same shape |
 | `GET /v1/operator/merchants/{resident_id}/export?start=&end=&format=` | | The same file as `GET /v1/merchant/export` for that merchant. 404 for an unknown one |
 | `GET /v1/operator/redemptions` | `?status=` (`requested`, `pending`, `settled`, `refunded` or `failed`) | The last 100 redemptions, newest first, with merchant name and NIT. Redemptions still `signing` are left out |
@@ -1350,7 +1353,7 @@ matched_by}`. Credits are positive and debits negative.
 | `POST /v1/operator/certificates` | same | 201, the certificate (`issued`); the anchor worker anchors it. 409 `conflict` if nothing sold is left to certify in that month, or if another certificate just claimed some of it; 404 for an unknown host or a site of another host; 422 for a bad period |
 | `GET /v1/operator/certificates` | | Every certificate |
 | `GET /v1/operator/hosts/{host_id}/reporting` | | `{host_id, monthly_report, report_emails, monthly_goal_kg, sites: [{id, name, monthly_goal_kg}], reports}`; `reports` are the last twelve monthly reports, newest first, `{period, status, certificate_id, recipients, sent_at, last_error}` (`waiting`, `sent`, `empty`, `failed`). 404 for an unknown host |
-| `PUT /v1/operator/hosts/{host_id}/reporting` | `{monthly_report, report_emails?, monthly_goal_kg?}`: up to 10 emails, a goal from 1 to 10,000,000 kg or null | The same view. Emails are trimmed, lowercased and deduplicated. 422 `invalid_email` for one that is not an email; 422 `invalid` when the report is on without an email |
+| `PUT /v1/operator/hosts/{host_id}/reporting` | `{monthly_report, report_emails?, monthly_goal_kg?}`: up to 10 emails, a goal from 1 to 10,000,000 kg or null | The same view. Emails are trimmed, lowercased and deduplicated. With the report on, each address that starts receiving it gets an email saying what it will get, once per host and address, and `notified` lists them ([ADR 0051](adr/0051-everyone-finds-their-part.md)). 422 `invalid_email` for one that is not an email; 422 `invalid` when the report is on without an email |
 | `PUT /v1/operator/sites/{site_id}/goal` | `{monthly_goal_kg?}` | `{id, name, monthly_goal_kg}`. Null or absent clears it. 404 for an unknown site |
 | `GET /v1/operator/hosts/{host_id}/greenmetric?year=` | | An `.xlsx` (`attachment; filename="zyrcle-greenmetric-<host>-<year>.xlsx"`) with four sheets: `Resumen` (figures mapped to UI GreenMetric's WS.1, WS.2 and WS.4, with what they cover), `Por mes`, `Por material` and `Certificados` (each with its verification page, IPFS copy and transaction). Kilograms received count credited deposits by the month they were made; recycled ones, material whose sale settled in the year. 422 for a year that has not started |
 
@@ -1368,7 +1371,9 @@ These need an admin operator JWT or the shared token. Anyone else gets `403 forb
 **`POST /v1/operator/operators`**
 
 - Body: `email` (up to 254), `name` (1 to 200), `role` (`admin` or `operator`, default `operator`).
-- Returns `201` and `{id, email, name, role, active, last_login_at}`.
+- Returns `201` and `{id, email, name, role, active, last_login_at, notified}`. The new operator gets
+  a welcome email with the console's link and how to sign in; `notified` is `["email"]`, or `[]`
+  with email off ([ADR 0051](adr/0051-everyone-finds-their-part.md)).
 - Errors: `422 invalid_email`; `409 conflict` (`that email is an operator`).
 
 **`PATCH /v1/operator/operators/{operator_id}`**
@@ -1377,7 +1382,8 @@ These need an admin operator JWT or the shared token. Anyone else gets `403 forb
 - An admin cannot demote or deactivate themselves, so one admin always remains. (The shared token
   has no operator row, so the rule does not apply to it.)
 - Deactivation ends that operator's session on their next request.
-- Returns the operator.
+- Returns the operator, with `notified`: switching an inactive operator on sends the welcome again
+  (once a day).
 - Errors: `404 not_found`; `409 conflict` (`you cannot demote or deactivate yourself`).
 
 ### 3.7 Demo
@@ -1434,8 +1440,8 @@ JWT or the shared token.
 | `GET /v1/center/purchases` | | The center's last 100 purchases, newest first. `stage` is `draft`, `rejected` (with `reason`), `accepted`, or `paid` once the sale's bank match is confirmed |
 | `GET /v1/center/purchases/{id}` | | One of them. 404 for another center's |
 | `GET /v1/operator/centers/{id}/users` | | The center's staff: `[{id, center_id, email, name, active, added_by, last_login_at, created_at}]` |
-| `POST /v1/operator/centers/{id}/users` | `{email, name}` | 201, the account. 404 for an unknown center, 409 if the email already has a center account |
-| `PATCH /v1/operator/center-users/{id}` | `{name?, active?}` | The account. Deactivating it ends the session at once |
+| `POST /v1/operator/centers/{id}/users` | `{email, name}` | 201, the account with `notified` (`["email"]`: a welcome with the portal's link and how to sign in; `[]` with email off, [ADR 0051](adr/0051-everyone-finds-their-part.md)). 404 for an unknown center, 409 if the email already has a center account |
+| `PATCH /v1/operator/center-users/{id}` | `{name?, active?}` | The account, with `notified`. Deactivating it ends the session at once; switching it on again sends the welcome again (once a day) |
 | `GET /v1/operator/purchases?status=` | | The last 100 purchases of every center (`draft`, `accepted` or `rejected`), each with `center_name`, `ticket_scan_id`, `reviewed_by`, `sale_id`, and per line the bag's `material`, Zyrcle's `bag_g` and `bag_status` |
 | `GET /v1/operator/purchases/{id}` | | One of them |
 | `POST /v1/operator/purchases/{id}/accept` | | `{purchase, sale}`: the sale recorded exactly as `POST /v1/operator/sales` would (same checks, bag-balance incidents, notices to participants), with the center as buyer and the photo as its ticket scan. 409 if the purchase is not a draft or a bag is no longer sealed |

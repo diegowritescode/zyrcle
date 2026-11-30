@@ -486,7 +486,8 @@ has none). Unknown variables are ignored. "Default" means the column is not set 
 | `ZYRCLE_PINATA_JWT` | none | `${PINATA_JWT:-}` | yes | Pinata JWT. With it, each impact certificate is pinned on IPFS before anchoring and its CID goes on chain; without it, certificates are anchored without a copy ([ADR 0027, amendment](adr/0027-impact-certificates.md#amendments)). |
 | `ZYRCLE_PINATA_API_URL` | `https://api.pinata.cloud` | default | no | Pinata API base URL. |
 | `ZYRCLE_IPFS_GATEWAY` | `https://gateway.pinata.cloud/ipfs/` | default | no | Where browsers read the copy (`ipfs_url`). Change it together with the web image's `VITE_IPFS_GATEWAY` and the `connect-src` of `apps/web/security-headers.conf`. |
-| `ZYRCLE_PUBLIC_WEB_URL` | `https://zyrcle.deviego.xyz` | default | no | The web app's address, for the verification page in a certificate's PDF and in the monthly report's email ([ADR 0046](adr/0046-host-monthly-report-goals-and-rankings.md)). |
+| `ZYRCLE_PUBLIC_WEB_URL` | `https://zyrcle.deviego.xyz` | default | no | The web app's address, for the verification page in a certificate's PDF and in the monthly report's email ([ADR 0046](adr/0046-host-monthly-report-goals-and-rankings.md)), and for the links in the welcome emails ([ADR 0051](adr/0051-everyone-finds-their-part.md)). |
+| `ZYRCLE_ANDROID_APK_URL` | `https://github.com/diegowritescode/zyrcle/releases/latest/download/zyrcle.apk` | default | no | The Android app the welcome emails link to: the latest GitHub release's `zyrcle.apk` ([ADR 0051](adr/0051-everyone-finds-their-part.md)). |
 | `ZYRCLE_MONTHLY_REPORT_INTERVAL_S` | `600.0` | default | no | How often the monthly report worker looks. It runs only with email on. |
 | `ZYRCLE_MONTHLY_REPORT_LAST_DAY` | `7` | default | no | The last day of a month on which the worker still makes the previous month's reports. |
 | `ZYRCLE_EMAIL_INTERVAL_S` | `1.0` | default | no | Email worker interval. |
@@ -1202,6 +1203,8 @@ Operators are people who use the console. They sign in with a six-digit code sen
 3. **Everyone else** is added by an admin in the console at `https://zyrcle.deviego.xyz/console`.
    Roles are `admin` and `operator`. Only admins add, deactivate or promote operators. An admin
    cannot demote or deactivate themselves. Deactivating someone ends their session at once.
+   The new operator gets a welcome email with the console's link and how to sign in, and the
+   console says whether it went out ([ADR 0051](adr/0051-everyone-finds-their-part.md)).
 4. An admin who loses their mailbox is recovered with the shared token (ADR 0014).
 
 ### 9.8 Top up the validator
@@ -1505,6 +1508,26 @@ powers, the L1 admin key none, and the Treasury still mints (ADR 0040, amendment
 repeats these commands with its own admin key. On 2026-11-29 the admin key left the VPS: its gas
 float went to Diego's Core wallet (`0x264e2a6f…f6fd`) and the file was deleted, with copies in
 the offline inventory and the encrypted R2 bundles made before that day.
+
+### 9.15 Publish the Android app
+
+Until the app is on Google Play, everyone downloads it from the repository's latest GitHub release,
+whose asset is always `zyrcle.apk`. The guide, the web's bar and the welcome emails link to
+`https://github.com/diegowritescode/zyrcle/releases/latest/download/zyrcle.apk`
+([ADR 0051](adr/0051-everyone-finds-their-part.md)). Publishing is public: get Diego's approval first.
+
+1. Build the APK on the Mac from a commit that is already on GitHub (the release is tagged on it):
+   `apps/mobile/scripts/build-apk.sh` ([ADR 0043](adr/0043-android-builds-on-the-mac.md)). It
+   lands in `apps/mobile/dist-apk/zyrcle-preview-<sha>.apk`.
+2. Publish it, with a line in Spanish about what changed:
+   ```bash
+   apps/mobile/scripts/release-apk.sh apps/mobile/dist-apk/zyrcle-preview-<sha>.apk "Qué cambió"
+   ```
+   The script refuses an APK not signed with Expo's key, tags the release `android-<versionCode>`,
+   marks it latest, and writes the install steps and the file's SHA-256 into the notes.
+3. Check the link serves it: `curl -sIL <the link> | grep -i content-length` matches the file.
+4. A bad release is withdrawn by deleting it (`gh release delete android-<n> --cleanup-tag`): the
+   link then serves the previous one. Phones that installed it keep it until the next release.
 
 ## 10. Known gaps and risks
 

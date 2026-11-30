@@ -16,11 +16,13 @@ Spanish.
 - [Collection](#collection)
 - [Sale and settlement](#sale-and-settlement)
 - [From a ticket photo to a sale](#from-a-ticket-photo-to-a-sale)
+- [A purchase registered by the collection center](#a-purchase-registered-by-the-collection-center)
 - [Matching the bank statement](#matching-the-bank-statement)
 - [Impact certificate](#impact-certificate)
 - [Paying a campus merchant](#paying-a-campus-merchant)
 - [Lost-phone recovery](#lost-phone-recovery)
 - [Signing a Safe proposal](#signing-a-safe-proposal)
+- [Welcome when someone gets a part](#welcome-when-someone-gets-a-part)
 - [Push notifications](#push-notifications)
 - [The money](#the-money)
 
@@ -474,6 +476,39 @@ sequenceDiagram
 ```
 
 Either owner may sign first, on the page or on the command line.
+
+## Welcome when someone gets a part
+
+ADR 0051. The same outboxes as every other email and push, written in the transaction that grants
+the part.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Op as Operator
+    participant Console
+    participant API
+    participant M as email_message outbox
+    participant N as notification outbox
+    Op->>Console: names a collector (or merchant, operator, center staff, report recipient)
+    Console->>API: POST /v1/operator/collectors {address, name, host}
+    API->>API: was the role off before? (a rename welcomes no one)
+    opt the account has a verified email
+        API->>M: welcome_collector: what it is, "Abrir recolección", the APK, /guia#recolectores
+    end
+    opt the account's app registered for push
+        API->>N: role_granted, opens Cuenta
+    end
+    API-->>Console: 201 {..., notified: ["email", "push"]}
+    Console-->>Op: "Le avisamos por correo y en su app", or "Díselo tú" when notified is []
+```
+
+Who gets which: a participant when the account first gets a verified email (web sign-up or the
+phone's recovery email), once ever; a collector or merchant when the role starts, by email and push;
+an operator or center staff member when added or switched on again, by email, with the link to the
+console or the portal; each address newly added to a host's monthly report, once per host. A part
+granted again the same day is welcomed once. Without a Resend key nothing is sent and `notified`
+is `[]`.
 
 ## Push notifications
 
