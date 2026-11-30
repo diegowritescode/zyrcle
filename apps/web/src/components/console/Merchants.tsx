@@ -14,6 +14,7 @@ import { useConsole } from "@/console/context";
 import { failed } from "@/console/format";
 import { saveFile } from "@/lib/saveFile";
 import { Empty, Loading, Section } from "./shared";
+import { toldWhom } from "@/console/told";
 
 const NONE = "none";
 const EMPTY_FORM = { address: "", name: "", nit: "", hostId: NONE, siteId: NONE, place: "", hours: "", offer: "" };
@@ -111,7 +112,7 @@ function MerchantList() {
 
     const save = async () => {
         try {
-            await api.nameMerchant({
+            const row = await api.nameMerchant({
                 address: form.address.trim(),
                 name: form.name.trim(),
                 nit: form.nit.trim(),
@@ -121,7 +122,11 @@ function MerchantList() {
                 hours: form.hours,
                 offer: form.offer,
             });
-            toast.success(editing ? `${form.name}: datos guardados` : `${form.name} ya cobra con Zyrcle: verá «Comercio» en su app`);
+            if (editing && !row.notified?.length) toast.success(`${form.name}: datos guardados`);
+            else {
+                const told = toldWhom(row.notified);
+                (told.told ? toast.success : toast.warning)(`${form.name} ya cobra con Zyrcle: verá «Comercio» en su app`, { description: told.text });
+            }
             setForm(EMPTY_FORM);
             await queryClient.invalidateQueries({ queryKey: ["op", "merchants"] });
         } catch (e) {

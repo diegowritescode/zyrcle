@@ -13,6 +13,7 @@ import { ContainerQr } from "@/components/recycling/ContainerQr";
 import { useConsole } from "@/console/context";
 import { Empty, Loading, Section } from "./shared";
 import { failed } from "@/console/format";
+import { toldWhom } from "@/console/told";
 
 const BAG_STATUS: Record<Bag["status"], string> = { open: "Abierta", sealed: "Cerrada", sold: "Vendida", settled: "Liquidada" };
 const ALL_HOSTS = "all";
@@ -42,8 +43,9 @@ function Collectors() {
     const add = async () => {
         setBusy(true);
         try {
-            await api.nameCollector(address.trim(), name.trim(), hostId === ALL_HOSTS ? null : hostId);
-            toast.success(`${name} ya es recolector: verá «Recolección» en su app`);
+            const row = await api.nameCollector(address.trim(), name.trim(), hostId === ALL_HOSTS ? null : hostId);
+            const told = toldWhom(row.notified);
+            (told.told ? toast.success : toast.warning)(`${name} ya es recolector: verá «Recolección» en su app`, { description: told.text });
             setAddress("");
             setName("");
             await queryClient.invalidateQueries({ queryKey: ["op", "collectors"] });
@@ -55,7 +57,11 @@ function Collectors() {
     };
     const toggle = async (address: string, name: string, host: string | null, active: boolean) => {
         try {
-            await api.nameCollector(address, name, host, active);
+            const row = await api.nameCollector(address, name, host, active);
+            if (active) {
+                const told = toldWhom(row.notified);
+                (told.told ? toast.success : toast.warning)(`${name} vuelve a ser recolector`, { description: told.text });
+            }
             await queryClient.invalidateQueries({ queryKey: ["op", "collectors"] });
         } catch (e) {
             failed(e);

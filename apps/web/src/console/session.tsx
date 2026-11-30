@@ -1,10 +1,11 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { operatorApi } from "./api";
 import { ConsoleContext } from "./context";
+import { OPERATOR_TOKEN_KEY, announceSessions } from "@/lib/places";
 
 /** The operator's console session (docs/adr/0014). The token lasts a working day; it is kept in
  * this browser's storage so a reload does not sign them out. */
-const KEY = "zyrcle-operator-token";
+const KEY = OPERATOR_TOKEN_KEY;
 
 function read(): string | null {
     try {
@@ -21,6 +22,7 @@ function write(token: string | null) {
     } catch {
         // Private mode or blocked storage: the session simply lasts until the tab closes.
     }
+    announceSessions();
 }
 
 export function ConsoleSessionProvider({ children }: { children: ReactNode }) {

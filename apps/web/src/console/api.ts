@@ -19,6 +19,9 @@ export interface OperatorMe {
     id: string | null;
 }
 
+/** The channels a welcome went out on (docs/adr/0051). */
+export type Notified = ("email" | "push")[];
+
 export interface OperatorAccount {
     id: string;
     email: string;
@@ -26,6 +29,8 @@ export interface OperatorAccount {
     role: "admin" | "operator";
     active: boolean;
     last_login_at: string | null;
+    /** Set on a grant: how the person was told (docs/adr/0051). Empty: nobody could be. */
+    notified?: Notified;
 }
 
 export interface TreasuryState {
@@ -69,6 +74,8 @@ export interface Collector {
     active: boolean;
     /** The host whose containers they empty; null: every host's (docs/adr/0042). */
     host_id: string | null;
+    /** Set on a grant: how the person was told (docs/adr/0051). Empty: nobody could be. */
+    notified?: Notified;
 }
 
 export interface SettlementRow {
@@ -175,6 +182,8 @@ export interface CenterStaff {
     added_by: string;
     last_login_at: string | null;
     created_at: string;
+    /** Set on a grant: how the person was told (docs/adr/0051). Empty: nobody could be. */
+    notified?: Notified;
 }
 
 /** A purchase a center registered: a draft until an operator accepts or rejects it. */
@@ -248,6 +257,8 @@ export interface MerchantRow {
     place: string | null;
     hours: string | null;
     offer: string | null;
+    /** Set on a grant: how the person was told (docs/adr/0051). Empty: nobody could be. */
+    notified?: Notified;
 }
 
 export type MerchantIn = Pick<MerchantRow, "address" | "name" | "nit" | "host_id" | "site_id" | "place" | "hours" | "offer"> & { active?: boolean };
@@ -285,6 +296,8 @@ export interface HostReporting {
         sent_at: string | null;
         last_error: string | null;
     }[];
+    /** Set on a save: the addresses told they will receive the report (docs/adr/0051). */
+    notified?: string[];
 }
 
 export interface ReportingIn {

@@ -7,6 +7,9 @@ https://zyrcle.deviego.xyz.
 | Route | What it shows | Data |
 |---|---|---|
 | `/` | Landing | Live totals from `GET /v1/stats` instead of the hackathon's made-up figures |
+| `/guia` | The guide, for everyone who uses Zyrcle rather than works on it ([ADR 0051](../../docs/adr/0051-everyone-finds-their-part.md)): one section per party (`#participantes`, `#recolectores`, `#comercios`, `#instituciones`, `#centros`, `#operadores`), how to install the APK (`#instalar`), how to verify a certificate (`#verificar`) and which emails Zyrcle sends (`#correos`). The welcome emails link to these ids | none |
+| `/entrar` | Participants' sign-in and sign-up with an emailed code ([ADR 0050](../../docs/adr/0050-participants-sign-in-on-the-web-with-an-emailed-code.md)) | `POST /v1/auth/email/code`, `POST /v1/auth/email` |
+| `/center` | The collection centers' portal ([ADR 0048](../../docs/adr/0048-center-portal.md)): sign-in by email code, then their purchases | `/v1/center/*` |
 | `/recycling` | The resident's deposit: scan the container's QR (camera or typed code), choose the material, live weight, "Terminé", verdict and payment; the resident's history with each deposit's steps and "Mi impacto"; and "Dónde gastar", the campus merchants ([ADR 0041](../../docs/adr/0041-participant-timeline-impact-and-where-to-spend.md)) | SIWE sign-in, `POST /v1/sessions`, WebSocket `/v1/sessions/{id}/live`, `GET /v1/me`, `GET /v1/me/impact`, `GET /v1/merchants` |
 | `/sites` | A host's dashboard across its sites, or one site's: totals, kilos per day and material, pesos paid per day, each site's numbers or each container's fill level and weight; on a host's view, its goals this month with the comparison between sites ([ADR 0046](../../docs/adr/0046-host-monthly-report-goals-and-rankings.md)) and its impact certificates. `/residence` redirects here | `GET /v1/hosts/{id}/dashboard`, `GET /v1/sites/{id}/dashboard`, `GET /v1/hosts/{id}/progress`, `GET /v1/hosts/{id}/certificates` |
 | `/console` | Operations console ([ADR 0014](../../docs/adr/0014-operator-accounts.md)): sign-in by email code, then the tabs below | `/v1/operator/*` |
@@ -14,8 +17,14 @@ https://zyrcle.deviego.xyz.
 | `/multisig` | "Firmar en el Safe" ([ADR 0040](../../docs/adr/0040-keys-guardian-and-multisig.md)): an owner of the Safe that holds ZyrcleChain's admin powers loads a proposal made with `zyrcle-api safe propose`, checks it, signs it with the browser wallet (`eth_signTypedData_v4`, adding ZyrcleChain if needed) and downloads or copies it for the next signer | the public RPC only |
 | `/privacidad`, `/terminos` | The data-processing policy and terms of use, drafts for legal review ([ADR 0028](../../docs/adr/0028-pilot-readiness.md)) | none |
 | `/container/:id` | A container's screen, simulated: the QR whose code rotates every 30 s | `GET /v1/demo/containers` |
-| `/collectors`, `/marketplace` | What comes next (block 4 and later) | none |
+| `/collectors`, `/marketplace` | The hackathon's "Próximamente" pages, now redirects to the guide's `#recolectores` and `#comercios`: both parties have their screens in the app ([ADR 0051](../../docs/adr/0051-everyone-finds-their-part.md)) | none |
 | `/validator`, `/my-certificates` | Old hackathon links: they redirect to `/console` and `/sites` (hosts' certificates are listed on their dashboard) | none |
+
+**The bar** ([`Navbar.tsx`](src/components/layout/Navbar.tsx), [ADR 0051](../../docs/adr/0051-everyone-finds-their-part.md)) shows everyone the guide, the sites
+and the APK, and then each person's own place, read from the sessions this browser holds
+([`lib/places.ts`](src/lib/places.ts)): Reciclar for a participant, the portal for center staff, the
+console for an operator. The footer lists every door. The APK link is `ANDROID_APK_URL` in
+[`lib/config.ts`](src/lib/config.ts): the latest GitHub release's `zyrcle.apk`.
 
 The console's tabs ([`src/pages/Console.tsx`](src/pages/Console.tsx), one component each in
 [`src/components/console/`](src/components/console)):

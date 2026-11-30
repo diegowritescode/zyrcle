@@ -52,7 +52,8 @@ test("the university's dashboard shows its campuses and their containers", async
 test("the landing tells the story and leads to the app", async () => {
   await desk.goto(`${WEB}/`, { waitUntil: "networkidle" });
   await expect(desk.getByRole("heading", { level: 1, name: "Tira la botella. El contenedor te paga." })).toBeVisible();
-  await expect(desk.getByRole("link", { name: "Entrar", exact: true })).toBeVisible();
+  // The bar's; the footer has its own since docs/adr/0051.
+  await expect(desk.getByRole("banner").getByRole("link", { name: "Entrar", exact: true })).toBeVisible();
   // The landing carries no session: the app's bar and its account menu are not on it.
   await expect(desk.getByRole("button", { name: "Tu cuenta" })).toHaveCount(0);
   // Nothing inside the landing sticks while scrolling if the landing is itself a scroll container,

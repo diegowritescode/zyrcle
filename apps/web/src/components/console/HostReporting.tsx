@@ -15,6 +15,7 @@ import { useConsole } from "@/console/context";
 import { failed } from "@/console/format";
 import { saveFile } from "@/lib/saveFile";
 import { Empty, Loading, Section } from "./shared";
+import { toldRecipients } from "@/console/told";
 
 const STATUS: Record<Reporting["reports"][number]["status"], string> = {
     waiting: "Esperando el anclaje",
@@ -126,12 +127,14 @@ function ReportingForm({ data }: { data: Reporting }) {
     const save = async () => {
         setSaving(true);
         try {
-            await api.setReporting(data.host_id, { monthly_report: monthly, report_emails: list, monthly_goal_kg: goal(hostGoal) });
+            const saved = await api.setReporting(data.host_id, { monthly_report: monthly, report_emails: list, monthly_goal_kg: goal(hostGoal) });
             for (const s of data.sites) {
                 const next = goal(siteGoals[s.id] ?? "");
                 if (next !== s.monthly_goal_kg) await api.setSiteGoal(s.id, next);
             }
-            toast.success(monthly ? "Guardado: el informe llega el próximo mes" : "Guardado");
+            toast.success(monthly ? "Guardado: el informe llega el próximo mes" : "Guardado", {
+                description: toldRecipients(saved.notified) ?? undefined,
+            });
             await queryClient.invalidateQueries({ queryKey: ["op", "reporting", data.host_id] });
         } catch (e) {
             failed(e);

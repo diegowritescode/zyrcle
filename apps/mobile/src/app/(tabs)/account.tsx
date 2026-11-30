@@ -5,7 +5,7 @@ import * as Clipboard from "expo-clipboard";
 import Constants from "expo-constants";
 import * as WebBrowser from "expo-web-browser";
 import { router } from "expo-router";
-import { Bell, BellOff, BookOpen, Check, Copy, ExternalLink, KeyRound, LayoutDashboard, Store, Truck } from "lucide-react-native";
+import { Bell, BellOff, BookOpen, Check, Compass, Copy, ExternalLink, KeyRound, LayoutDashboard, Store, Truck } from "lucide-react-native";
 import { useState } from "react";
 import { Linking, Platform, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/ui/Text";
@@ -106,6 +106,9 @@ export default function Account() {
       </Card>
 
       <Card style={{ paddingVertical: space(2) }}>
+        {/* What each person does in Zyrcle and where (docs/adr/0051); the welcome emails link here too. */}
+        <LinkRow icon={<Compass color={colors.emerald} size={20} />} label="Guía: qué hace cada quien" url={`${WEB_URL}/guia`} />
+        <View style={styles.divider} />
         <LinkRow icon={<LayoutDashboard color={colors.emerald} size={20} />} label="Panel de las sedes" url={`${WEB_URL}/sites`} />
         <View style={styles.divider} />
         <LinkRow icon={<BookOpen color={colors.emerald} size={20} />} label="Cómo funciona por dentro" url={`${REPO_URL}/blob/main/docs/architecture.md`} />

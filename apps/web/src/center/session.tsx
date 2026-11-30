@@ -1,10 +1,11 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { centerApi } from "./api";
 import { CenterContext } from "./context";
+import { CENTER_TOKEN_KEY, announceSessions } from "@/lib/places";
 
 /** A center staff member's session (docs/adr/0048): a working day, kept in this browser's
  * storage so a reload does not sign them out. */
-const KEY = "zyrcle-center-token";
+const KEY = CENTER_TOKEN_KEY;
 
 function read(): string | null {
     try {
@@ -21,6 +22,7 @@ function write(token: string | null) {
     } catch {
         // Private mode or blocked storage: the session simply lasts until the tab closes.
     }
+    announceSessions();
 }
 
 export function CenterSessionProvider({ children }: { children: ReactNode }) {

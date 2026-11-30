@@ -1,14 +1,20 @@
 import { Link } from "react-router-dom";
 import { BookOpen, ChevronUp, Coins, Github, Landmark, Network } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { CHAIN_ID, REPO_URL, TREASURY_ADDRESS, docUrl } from "@/lib/config";
+import { ANDROID_APK_URL, CHAIN_ID, REPO_URL, TREASURY_ADDRESS, docUrl } from "@/lib/config";
 import { shortHex } from "@zyrcle/client";
 import { BrandLogo } from "@/components/brand/Logo";
 
-const PLATFORM = [
+/** Every door into Zyrcle, for everyone (docs/adr/0051): the footer is the map, so the portal and
+ * the console are here even though the bar shows them only to whoever is signed in to them. */
+const PLATFORM: { to?: string; href?: string; label: string }[] = [
+    { to: "/guia", label: "Guía: qué hace cada quien" },
+    { href: ANDROID_APK_URL, label: "Descargar la app de Android" },
     { to: "/recycling", label: "Reciclar" },
-    { to: "/sites", label: "Sedes" },
-    { to: "/collectors", label: "Recolectores" },
+    { to: "/sites", label: "Sedes y certificados" },
+    { to: "/center", label: "Portal de centros de acopio" },
+    { to: "/console", label: "Consola de operación" },
+    { to: "/multisig", label: "Multifirma" },
 ];
 
 const RESOURCES = [
@@ -79,21 +85,28 @@ export function Footer() {
                     </div>
 
                     <div className="md:ml-8">
-                        <Heading>Plataforma</Heading>
+                        <Heading>Zyrcle</Heading>
                         <ul className="space-y-4">
                             {PLATFORM.map((link) => (
-                                <li key={link.to}>
-                                    <Link to={link.to} className="text-eco-forest/80 hover:text-eco-emerald transition-colors flex items-center rounded-md">
-                                        {bullet}
-                                        {link.label}
-                                    </Link>
+                                <li key={link.label}>
+                                    {link.to ? (
+                                        <Link to={link.to} className="text-eco-forest/80 hover:text-eco-emerald transition-colors flex items-center rounded-md">
+                                            {bullet}
+                                            {link.label}
+                                        </Link>
+                                    ) : (
+                                        <a href={link.href} className="text-eco-forest/80 hover:text-eco-emerald transition-colors flex items-center rounded-md">
+                                            {bullet}
+                                            {link.label}
+                                        </a>
+                                    )}
                                 </li>
                             ))}
                         </ul>
                     </div>
 
                     <div>
-                        <Heading>Recursos</Heading>
+                        <Heading>Para desarrolladores</Heading>
                         <ul className="space-y-4">
                             {RESOURCES.map((link) => (
                                 <li key={link.href}>

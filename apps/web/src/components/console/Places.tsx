@@ -11,6 +11,7 @@ import type { HostRow, OperatorAccount, SiteRow } from "@/console/api";
 import { useConsole } from "@/console/context";
 import { Empty, Loading, Section } from "./shared";
 import { failed } from "@/console/format";
+import { toldWhom } from "@/console/told";
 
 const KIND: Record<HostRow["kind"], string> = {
     university: "Universidad",
@@ -267,8 +268,9 @@ export function Operators() {
 
     const add = async () => {
         try {
-            await api.addOperator(email.trim(), name.trim(), role);
-            toast.success(`${name} ya puede entrar con un código a ${email}`);
+            const row = await api.addOperator(email.trim(), name.trim(), role);
+            const told = toldWhom(row.notified, false);
+            (told.told ? toast.success : toast.warning)(`${name} ya puede entrar con un código a ${email}`, { description: told.text });
             setEmail("");
             setName("");
             await queryClient.invalidateQueries({ queryKey: ["op", "operators"] });
@@ -278,7 +280,11 @@ export function Operators() {
     };
     const update = async (o: OperatorAccount, patch: Partial<Pick<OperatorAccount, "role" | "active">>) => {
         try {
-            await api.updateOperator(o.id, patch);
+            const row = await api.updateOperator(o.id, patch);
+            if (patch.active && !o.active) {
+                const told = toldWhom(row.notified, false);
+                (told.told ? toast.success : toast.warning)(`${o.name} vuelve a tener acceso a la consola`, { description: told.text });
+            }
             await queryClient.invalidateQueries({ queryKey: ["op", "operators"] });
         } catch (e) {
             failed(e);

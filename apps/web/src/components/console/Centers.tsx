@@ -11,6 +11,7 @@ import type { Center, SiteRow } from "@/console/api";
 import { useConsole } from "@/console/context";
 import { failed } from "@/console/format";
 import { Empty, Loading, Section } from "./shared";
+import { toldWhom } from "@/console/told";
 
 /** Collection centers, what each pays per material, and the sites that sell to each (docs/adr/0037).
  * A site's advances use its center's price; the general table below is the fallback. */
@@ -166,8 +167,9 @@ function CenterStaffList({ center }: { center: Center }) {
 
     const add = async () => {
         try {
-            await api.addCenterUser(center.id, email.trim(), name.trim());
-            toast.success(`${name.trim()} ya puede entrar al portal en /center con su correo`);
+            const row = await api.addCenterUser(center.id, email.trim(), name.trim());
+            const told = toldWhom(row.notified, false);
+            (told.told ? toast.success : toast.warning)(`${name.trim()} ya puede entrar al portal en /center con su correo`, { description: told.text });
             setEmail("");
             setName("");
             await refresh();
@@ -177,7 +179,11 @@ function CenterStaffList({ center }: { center: Center }) {
     };
     const setActive = async (id: string, active: boolean) => {
         try {
-            await api.updateCenterUser(id, { active });
+            const row = await api.updateCenterUser(id, { active });
+            if (active) {
+                const told = toldWhom(row.notified, false);
+                (told.told ? toast.success : toast.warning)(`${row.name} vuelve a tener acceso al portal`, { description: told.text });
+            }
             await refresh();
         } catch (e) {
             failed(e);

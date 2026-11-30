@@ -38,7 +38,7 @@ const MOMENTS = [
     kicker: "El pago",
     title: "Y te paga un anticipo *en segundos.*",
     text: "Apenas termina el depósito, llega a tu app la mitad del valor estimado del material. Cuando el centro de acopio compra la bolsa, te llega el resto de tu parte, según los gramos que aportaste.",
-    fine: "Lo gastas en comercios del campus con un QR o lo cambias a pesos.",
+    fine: "Lo gastas en los comercios del campus con un QR, y ellos lo cambian a pesos.",
   },
   {
     n: "04",
@@ -123,6 +123,11 @@ export default function Landing() {
             <a href="#verificable">Verificable</a>
             <a href="#estado">Estado</a>
           </nav>
+          {/* The guide says where each person's part is (docs/adr/0051); it stays in the bar on a phone,
+              where the section links above are hidden. */}
+          <a className="nav-enter nav-guide" href="/guia">
+            Guía
+          </a>
           <a className="nav-enter" href="/entrar">
             Entrar
           </a>

@@ -16,7 +16,7 @@ const Legal = lazy(() => import("./pages/Legal"));
 const Multisig = lazy(() => import("./pages/Multisig"));
 const RecyclingPage = lazy(() => import("./pages/RecyclingPage"));
 const ContainerScreen = lazy(() => import("./pages/ContainerScreen"));
-const ComingSoon = lazy(() => import("./pages/ComingSoon"));
+const Guide = lazy(() => import("./pages/Guide"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const SignIn = lazy(() => import("./pages/SignIn"));
 
@@ -40,6 +40,7 @@ const App = () => (
             <Routes>
               <Route path="/" element={<Landing />} />
               <Route path="/entrar" element={<SignIn />} />
+              <Route path="/guia" element={<Guide />} />
               <Route path="/sites" element={<Sites />} />
               <Route path="/console" element={<Console />} />
               <Route path="/center" element={<CenterPortal />} />
@@ -48,9 +49,11 @@ const App = () => (
               <Route path="/residence" element={<Navigate to="/sites" replace />} />
               <Route path="/recycling" element={<RecyclingPage />} />
               <Route path="/container/:containerId" element={<ContainerScreen />} />
-              <Route path="/collectors" element={<ComingSoon section="collectors" />} />
+              {/* The hackathon's "Próximamente" pages: collectors and merchants have had their screens in the
+                  app since docs/adr/0012 and 0029; the guide says where (docs/adr/0051). */}
+              <Route path="/collectors" element={<Navigate to={{ pathname: "/guia", hash: "#recolectores" }} replace />} />
               <Route path="/validator" element={<Navigate to="/console" replace />} />
-              <Route path="/marketplace" element={<ComingSoon section="marketplace" />} />
+              <Route path="/marketplace" element={<Navigate to={{ pathname: "/guia", hash: "#comercios" }} replace />} />
               <Route path="/certificates/:certificateId" element={<CertificatePage />} />
               <Route path="/privacidad" element={<Legal kind="privacy" />} />
               <Route path="/terminos" element={<Legal kind="terms" />} />

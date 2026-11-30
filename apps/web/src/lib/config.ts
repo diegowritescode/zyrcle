@@ -23,3 +23,9 @@ export const RELEASE: string | undefined = env.VITE_RELEASE || undefined;
 export const CONTACT_WHATSAPP: string = (env.VITE_CONTACT_WHATSAPP || "").replace(/\D/g, "");
 export const REPO_URL = "https://github.com/diegowritescode/zyrcle";
 export const docUrl = (path: string) => `${REPO_URL}/blob/main/${path}`;
+/** The Android app, until it is on Google Play: the asset of the repository's latest GitHub release,
+ * always named zyrcle.apk (docs/adr/0051). A download is a navigation, not a fetch, so the
+ * Content-Security-Policy has nothing to allow. The API's welcome emails link to the same file. */
+export const ANDROID_APK_URL = `${REPO_URL}/releases/latest/download/zyrcle.apk`;
+/** Where every release of the app is listed, with what changed in each. */
+export const ANDROID_RELEASES_URL = `${REPO_URL}/releases`;

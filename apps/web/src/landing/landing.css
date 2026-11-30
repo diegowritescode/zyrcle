@@ -389,6 +389,9 @@ html.lenis, html.lenis body { height: auto; }
 .landing .brand-sm { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-display); font-weight: 800; font-size: 1.1rem; color: var(--ink); }
 .landing .brand-sm .logo { width: 22px; height: 22px; color: var(--forest); }
 .landing .foot-note { margin-left: auto; }
+.landing .foot-links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.landing .foot-links a { color: var(--ink); text-decoration: none; font-weight: 500; }
+.landing .foot-links a:hover { text-decoration: underline; text-underline-offset: 4px; }
 @media (max-width: 1040px) {
 .landing .nav nav { display: none; }
 .landing .nav .btn { margin-left: auto; }
@@ -468,4 +471,8 @@ html.lenis, html.lenis body { height: auto; }
 .landing .nav[data-over="solid"] .nav-enter { color: var(--ink); }
 .landing .btn .short { display: none; }
 @media (max-width: 1040px) { .landing .nav-enter { margin-left: auto; } .landing .nav .btn { margin-left: 0; } }
+/* Guía and Entrar sit together on the right: only the first of them pushes. */
+@media (max-width: 1040px) { .landing .nav-guide ~ .nav-enter { margin-left: 0; } }
+/* Below 360 px the bar holds the brand, Entrar and the pilot button, and no more. */
+@media (max-width: 359px) { .landing .nav-guide { display: none; } .landing .nav-guide ~ .nav-enter { margin-left: auto; } }
 @media (max-width: 400px) { .landing .btn .long { display: none; } .landing .btn .short { display: inline; } }
