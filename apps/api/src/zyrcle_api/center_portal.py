@@ -47,6 +47,7 @@ from .operator_auth import (
 )
 from .sale_routes import LineIn, SaleIn, bag_codes, create_sale, sale_view
 from .ticket_routes import MAX_IMAGE_BYTES
+from .welcome import welcome_center_user
 
 router = APIRouter(prefix="/v1/center", tags=["center portal"])
 operator_router = APIRouter(prefix="/v1/operator", tags=["center portal"])
@@ -406,8 +407,12 @@ async def add_center_user(
             created_at=utcnow(),
         )
         db.add(user)
+        # They learn the portal exists, and how to get in (docs/adr/0051).
+        notified = await welcome_center_user(
+            db, request.app.state.settings, user, center_name=center.name, now=utcnow()
+        )
         await db.commit()
-        return user_view(user)
+        return {**user_view(user), "notified": notified}
 
 
 @operator_router.patch("/center-users/{user_id}")
@@ -420,10 +425,20 @@ async def update_center_user(
             raise HTTPException(404, {"code": "not_found", "detail": "unknown center account"})
         if body.name is not None:
             user.name = body.name
+        notified: list[str] = []
         if body.active is not None:
+            if body.active and not user.active:
+                center = await db.get(CollectionCenter, user.center_id)
+                notified = await welcome_center_user(
+                    db,
+                    request.app.state.settings,
+                    user,
+                    center_name=center.name if center else "tu centro de acopio",
+                    now=utcnow(),
+                )
             user.active = body.active
         await db.commit()
-        return user_view(user)
+        return {**user_view(user), "notified": notified}
 
 
 @operator_router.get("/purchases")

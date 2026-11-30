@@ -242,13 +242,23 @@ class FakeResend:
 
         return api
 
-    def to(self, address: str) -> list[dict]:
-        return [e for e in self.emails if address in e["to"]]
+    @staticmethod
+    def kind(email: dict) -> str:
+        """The `kind` tag the API puts on every email (mail.py)."""
+        return next((t["value"] for t in email.get("tags") or [] if t["name"] == "kind"), "")
+
+    def to(self, address: str, kind: str | None = None) -> list[dict]:
+        """Emails to `address`; with `kind`, only those whose kind starts with it."""
+        return [
+            e
+            for e in self.emails
+            if address in e["to"] and (kind is None or self.kind(e).startswith(kind))
+        ]
 
     def last_code(self, address: str) -> str:
         import re
 
-        mails = self.to(address)
+        mails = self.to(address, kind="code_")
         assert mails, f"no email to {address}"
         match = re.search(r"\b(\d{6})\b", mails[-1]["text"])
         assert match, mails[-1]["text"]

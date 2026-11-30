@@ -20,13 +20,18 @@ def new_email(tag: str) -> str:
     return f"{tag}-{uuid.uuid4().hex[:8]}@example.com"
 
 
+def mail_to(resend, address: str) -> list[dict]:
+    """The recovery story's emails: codes and alerts, not the one-off welcome (docs/adr/0051)."""
+    return [e for e in resend.to(address) if not resend.kind(e).startswith("welcome_")]
+
+
 async def wait_email(resend, address: str, count: int) -> dict:
-    await wait_for(lambda: len(resend.to(address)) >= count, timeout=5)
-    return resend.to(address)[count - 1]
+    await wait_for(lambda: len(mail_to(resend, address)) >= count, timeout=5)
+    return mail_to(resend, address)[count - 1]
 
 
 async def confirm_email(client, resend, resident, email: str) -> None:
-    before = len(resend.to(email))
+    before = len(mail_to(resend, email))
     r = await client.post("/v1/me/email", json={"email": email}, headers=headers(resident))
     assert r.status_code == 202, r.text
     await wait_email(resend, email, before + 1)
@@ -56,7 +61,7 @@ async def push_token(client, resident, name: str) -> str:
 
 
 async def ask_recovery(client, resend, phone, email: str) -> dict:
-    before = len(resend.to(email))
+    before = len(mail_to(resend, email))
     r = await client.post("/v1/recovery/code", json={"email": email}, headers=headers(phone))
     assert r.status_code == 202, r.text
     await wait_email(resend, email, before + 1)
@@ -116,7 +121,9 @@ async def test_a_resident_confirms_a_recovery_email(app, client, settings, resen
 
     # The code does not stay readable in the outbox once sent.
     async with app.state.maker() as db:
-        row = await db.scalar(select(EmailMessage).where(EmailMessage.to == email))
+        row = await db.scalar(
+            select(EmailMessage).where(EmailMessage.to == email, EmailMessage.kind == "code_verify")
+        )
         assert row.status == "sent" and row.text_body == "" and code not in row.subject
 
     beto = await sign_in(client, settings)
@@ -133,7 +140,7 @@ async def test_a_resident_confirms_a_recovery_email(app, client, settings, resen
 
 
 async def confirm_email_expecting(client, resend, resident, email, status, code):
-    before = len(resend.to(email))
+    before = len(mail_to(resend, email))
     r = await client.post("/v1/me/email", json={"email": email}, headers=headers(resident))
     assert r.status_code == 202, r.text
     await wait_email(resend, email, before + 1)
@@ -323,7 +330,7 @@ async def test_a_phone_with_its_own_history_cannot_take_over_an_account(client, 
     busy = await sign_in(client, settings)
     await confirm_email(client, resend, busy, new_email("busy"))
 
-    before = len(resend.to(email))
+    before = len(mail_to(resend, email))
     r = await client.post("/v1/recovery/code", json={"email": email}, headers=headers(busy))
     assert r.status_code == 202
     await wait_email(resend, email, before + 1)

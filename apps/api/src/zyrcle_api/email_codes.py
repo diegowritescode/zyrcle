@@ -32,6 +32,7 @@ from .models import (
     EmailCode,
     Resident,
 )
+from .welcome import welcome_resident
 
 log = logging.getLogger(__name__)
 
@@ -229,7 +230,10 @@ async def verify_email(
     resident = await db.get(Resident, resident_id, with_for_update=True)
     if resident is None:
         raise NotFound("unknown resident")
+    first_email = resident.email is None
     resident.email, resident.email_verified_at = email, now
+    if first_email:
+        await welcome_resident(db, settings, resident, source="phone", now=now)
     try:
         await db.commit()
     except IntegrityError:

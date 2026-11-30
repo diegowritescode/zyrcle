@@ -19,6 +19,7 @@ from .auth import utcnow
 from .config import Settings
 from .models import Resident
 from .operator_auth import WRONG_CODE, email_or_422, issue_login_code, take_login_code
+from .welcome import welcome_resident
 
 router = APIRouter(prefix="/v1/auth/email", tags=["auth"])
 
@@ -114,7 +115,12 @@ async def login(body: LoginIn, request: Request) -> dict[str, Any]:
         except auth.AuthError as e:
             raise HTTPException(401, str(e)) from None
         resident = await db.get(Resident, signed.id)
+        first_email = resident.email is None
         resident.email, resident.email_verified_at = email, now
+        if first_email:
+            # Written with the email itself: if another account took the address first, the
+            # rollback below drops the welcome too (docs/adr/0051).
+            await welcome_resident(db, settings, resident, source="web", now=now)
         try:
             await db.commit()
         except IntegrityError:

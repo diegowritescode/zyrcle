@@ -24,6 +24,7 @@ from .email_codes import mask_email, normalize_email
 from .mail import CODE_TTL, enqueue_email, render_html
 from .models import Operator as OperatorRow
 from .models import OperatorCode
+from .welcome import welcome_operator
 
 router = APIRouter(prefix="/v1/operator", tags=["operators"])
 
@@ -309,8 +310,10 @@ async def add_operator(body: OperatorIn, _: AdminWho, request: Request) -> dict[
             raise HTTPException(409, {"code": "conflict", "detail": "that email is an operator"})
         op = OperatorRow(id=uuid.uuid4(), email=email, name=body.name, role=body.role, active=True)
         db.add(op)
+        # They learn the console exists, and how to get in (docs/adr/0051).
+        notified = await welcome_operator(db, request.app.state.settings, op, now=utcnow())
         await db.commit()
-        return operator_view(op)
+        return {**operator_view(op), "notified": notified}
 
 
 @router.patch("/operators/{operator_id}")
@@ -329,7 +332,10 @@ async def update_operator(
             op.name = body.name
         if body.role is not None:
             op.role = body.role
+        notified: list[str] = []
         if body.active is not None:
+            if body.active and not op.active:
+                notified = await welcome_operator(db, request.app.state.settings, op, now=utcnow())
             op.active = body.active
         await db.commit()
-        return operator_view(op)
+        return {**operator_view(op), "notified": notified}

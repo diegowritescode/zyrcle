@@ -28,10 +28,10 @@ async def code_for(client, resend, email: str, app=None) -> str:
                 .values(created_at=OperatorCode.created_at - timedelta(minutes=2))
             )
             await db.commit()
-    before = len(resend.to(email))
+    before = len(resend.to(email, kind="code_"))
     r = await client.post("/v1/auth/email/code", json={"email": email})
     assert r.status_code == 202, r.text
-    await wait_for(lambda: len(resend.to(email)) > before, timeout=5)
+    await wait_for(lambda: len(resend.to(email, kind="code_")) > before, timeout=5)
     return resend.last_code(email)
 
 

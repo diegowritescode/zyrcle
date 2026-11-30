@@ -25,7 +25,17 @@ log = logging.getLogger(__name__)
 
 MAX_ATTEMPTS = 6
 # Kinds whose body holds a one-time code: cleared once sent, and pointless to send once expired.
-CODE_KINDS = {"code_verify", "code_recover", "code_operator"}
+# Every code email's kind starts with "code_": the resident and recovery codes (email_codes.py)
+# and the sign-in codes of each audience (operator_auth.issue_login_code: operator, center,
+# resident). Listing them by name let the center and resident sign-in codes, added later, stay
+# readable in the outbox after they were sent.
+CODE_PREFIX = "code_"
+
+
+def is_code_kind(kind: str) -> bool:
+    return kind.startswith(CODE_PREFIX)
+
+
 CODE_TTL = timedelta(minutes=10)
 
 
@@ -61,6 +71,7 @@ class ResendMail:
         html_body: str,
         idempotency_key: str,
         attachments: list[dict[str, str]] | None = None,
+        kind: str | None = None,
     ) -> str:
         payload: dict[str, Any] = {
             "from": self._sender,
@@ -69,6 +80,9 @@ class ResendMail:
             "text": text,
             "html": html_body,
         }
+        if kind:
+            # Resend's dashboard filters by tag: which emails were codes, welcomes or reports.
+            payload["tags"] = [{"name": "kind", "value": kind}]
         if attachments:
             payload["attachments"] = [
                 {
@@ -110,6 +124,7 @@ class LogMail:
         html_body: str,
         idempotency_key: str,
         attachments: list[dict[str, str]] | None = None,
+        kind: str | None = None,
     ) -> str:
         files = ", ".join(a["filename"] for a in attachments or [])
         log.warning("email to %s: %s%s\n%s", to, subject, f" [{files}]" if files else "", text)
@@ -166,11 +181,18 @@ CODE_FOOTER = "Zyrcle nunca te va a pedir este código ni tu contraseña por tel
 
 
 def render_html(
-    title: str, paragraphs: list[str], code: str | None = None, footer: str = CODE_FOOTER
+    title: str,
+    paragraphs: list[str],
+    code: str | None = None,
+    footer: str = CODE_FOOTER,
+    action: tuple[str, str] | None = None,
 ) -> str:
-    """A plain, mobile-friendly email body. Text is escaped; `code` is shown large."""
+    """A plain, mobile-friendly email body. Text is escaped; `code` is shown large; `action` is a
+    (label, url) shown as a button after the paragraphs."""
     parts = [
-        f'<p style="margin:0 0 16px;font-size:16px;line-height:1.5">{html.escape(p)}</p>'
+        # overflow-wrap: a long link in the text (the APK's) breaks instead of widening the email.
+        '<p style="margin:0 0 16px;font-size:16px;line-height:1.5;'
+        f'word-break:break-word;overflow-wrap:anywhere">{html.escape(p)}</p>'
         for p in paragraphs
     ]
     if code:
@@ -178,6 +200,14 @@ def render_html(
             1,
             '<p style="margin:8px 0 24px;font-size:32px;font-weight:700;letter-spacing:6px;'
             f'font-family:ui-monospace,Menlo,monospace;color:#1E4D22">{html.escape(code)}</p>',
+        )
+    if action:
+        label, url = action
+        parts.append(
+            '<p style="margin:24px 0 8px"><a href="' + html.escape(url, quote=True) + '" '
+            'style="display:inline-block;padding:12px 22px;border-radius:999px;'
+            "background:#1E4D22;color:#FFFFFF;font-size:16px;font-weight:700;"
+            f'text-decoration:none">{html.escape(label)}</a></p>'
         )
     return (
         '<div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;'
@@ -225,7 +255,7 @@ class EmailWorker:
         return len(rows)
 
     async def _deliver(self, m: EmailMessage, now: datetime) -> None:
-        if m.kind in CODE_KINDS and m.created_at < now - CODE_TTL:
+        if is_code_kind(m.kind) and m.created_at < now - CODE_TTL:
             self._finish(m, "failed", "expired before it could be sent")
             return
         m.attempts += 1
@@ -237,6 +267,7 @@ class EmailWorker:
                 html_body=m.html_body,
                 idempotency_key=str(m.id),
                 attachments=m.attachments,
+                kind=m.kind,
             )
         except MailUnavailable as e:
             if m.attempts >= MAX_ATTEMPTS:
@@ -261,5 +292,5 @@ class EmailWorker:
         # A PDF can be made again from its source (GET /v1/certificates/{id}/pdf); the outbox does
         # not keep a copy of every one sent.
         m.attachments = None
-        if m.kind in CODE_KINDS:
+        if is_code_kind(m.kind):
             m.subject, m.text_body, m.html_body = "Código de Zyrcle", "", ""

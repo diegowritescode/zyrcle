@@ -16,6 +16,7 @@ from .errors import InvalidEmail
 from .filenames import slug
 from .host_reports import greenmetric_export, host_progress
 from .models import Host, MonthlyReport, Site
+from .welcome import welcome_report_recipients
 
 router = APIRouter(prefix="/v1", tags=["reports"])
 
@@ -95,10 +96,22 @@ async def set_reporting(
         )
     async with request.app.state.maker() as db:
         host = await _host(db, host_id)
+        # Each address that starts receiving the report is told what it will get (docs/adr/0051):
+        # every one when the report is switched on, the added ones when it already was.
+        before = set(host.report_emails or []) if host.monthly_report else set()
         host.monthly_report, host.report_emails = body.monthly_report, emails
         host.monthly_goal_kg = body.monthly_goal_kg
+        told: list[str] = []
+        if body.monthly_report:
+            told = await welcome_report_recipients(
+                db,
+                request.app.state.settings,
+                host,
+                [e for e in emails if e not in before],
+                now=utcnow(),
+            )
         await db.commit()
-        return await _reporting_view(db, host)
+        return {**await _reporting_view(db, host), "notified": told}
 
 
 @router.put("/operator/sites/{site_id}/goal")

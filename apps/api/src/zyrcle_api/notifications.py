@@ -39,6 +39,7 @@ CHANNEL = {
     "recovery_started": "account",
     "recovery_done": "account",
     "recovery_cancelled": "account",
+    "role_granted": "account",  # docs/adr/0051: named collector or merchant
     "container_full": "collection",  # docs/adr/0042; the default channel until the app creates it
 }
 MATERIAL_NAMES = {

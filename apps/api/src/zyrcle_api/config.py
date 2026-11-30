@@ -108,6 +108,12 @@ class Settings(BaseSettings):
     # The web app, for links that leave the API: a certificate's verification page in its PDF and in
     # the monthly report's email (docs/adr/0046).
     public_web_url: str = "https://zyrcle.deviego.xyz"
+    # The Android app, until it is on Google Play: the asset of the repository's latest GitHub
+    # release, always named zyrcle.apk (docs/adr/0051). The welcome emails link to it, and so does
+    # the web's guide.
+    android_apk_url: str = (
+        "https://github.com/diegowritescode/zyrcle/releases/latest/download/zyrcle.apk"
+    )
 
     # The monthly report (docs/adr/0046): how often its worker looks, and the last day of a month on
     # which it still issues the previous month's reports. It runs only with email on.

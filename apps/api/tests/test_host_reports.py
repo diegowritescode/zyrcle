@@ -145,7 +145,9 @@ async def test_the_monthly_report_is_issued_once_waits_for_the_anchor_and_mails_
         assert attachment["content_type"] == "application/pdf"
         assert attachment["filename"].startswith("zyrcle-certificado-universidad-del-rio-")
         assert base64.b64decode(attachment["content"]).startswith(b"%PDF")
-    assert not resend.to("admin@vacio.example")
+    # The empty month's host got its welcome when the report was switched on (docs/adr/0051), and
+    # no certificate.
+    assert not resend.to("admin@vacio.example", kind="monthly_report")
     async with app.state.maker() as db:
         kept = await db.scalars(
             select(EmailMessage.attachments).where(EmailMessage.kind == "monthly_report")

@@ -26,10 +26,10 @@ PHOTO = {
 
 
 async def center_login(client, resend, email: str) -> dict:
-    before = len(resend.to(email))
+    before = len(resend.to(email, kind="code_"))
     r = await client.post("/v1/center/login/code", json={"email": email})
     assert r.status_code == 202, r.text
-    await wait_for(lambda: len(resend.to(email)) > before, timeout=5)
+    await wait_for(lambda: len(resend.to(email, kind="code_")) > before, timeout=5)
     r = await client.post(
         "/v1/center/login", json={"email": email, "code": resend.last_code(email)}
     )
@@ -218,7 +218,7 @@ async def test_a_center_only_reaches_its_own_bags_and_its_own_door(
             json={"email": email, "name": "Doble"},
         )
         await client.post("/v1/operator/login/code", json={"email": email})
-        await wait_for(lambda: len(resend.to(email)) == 1, timeout=5)
+        await wait_for(lambda: len(resend.to(email, kind="code_")) == 1, timeout=5)
         r = await client.post(
             "/v1/center/login", json={"email": email, "code": resend.last_code(email)}
         )

@@ -12,10 +12,10 @@ pytestmark = pytest.mark.integration
 async def login(client, resend, typed: str) -> dict:
     """Sign in with the address as typed (any case); the code goes to its lowercase form."""
     email = typed.lower()
-    before = len(resend.to(email))
+    before = len(resend.to(email, kind="code_"))
     r = await client.post("/v1/operator/login/code", json={"email": typed})
     assert r.status_code == 202, r.text
-    await wait_for(lambda: len(resend.to(email)) > before, timeout=5)
+    await wait_for(lambda: len(resend.to(email, kind="code_")) > before, timeout=5)
     r = await client.post(
         "/v1/operator/login", json={"email": typed, "code": resend.last_code(email)}
     )
@@ -76,7 +76,7 @@ async def test_codes_are_limited_and_reveal_nothing(client, resend):
         "/v1/operator/operators", headers=OPS, json={"email": email, "name": "A", "role": "admin"}
     )
     await client.post("/v1/operator/login/code", json={"email": email})
-    await wait_for(lambda: len(resend.to(email)) == 1, timeout=5)
+    await wait_for(lambda: len(resend.to(email, kind="code_")) == 1, timeout=5)
     for _ in range(5):  # five wrong guesses burn the code
         r = await client.post("/v1/operator/login", json={"email": email, "code": "000000"})
         assert r.status_code == 401

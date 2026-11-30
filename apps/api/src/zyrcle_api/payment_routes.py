@@ -16,6 +16,7 @@ from .errors import SessionError
 from .models import Host, Merchant, RedemptionRequest, Site
 from .models import Resident as ResidentRow
 from .payments import PaymentService, redemption_view
+from .welcome import welcome_merchant
 
 router = APIRouter(prefix="/v1", tags=["payments"])
 
@@ -223,14 +224,21 @@ async def name_merchant(body: MerchantIn, _: Operator, request: Request) -> dict
                     {"code": "invalid", "detail": "the site must belong to the merchant's host"},
                 )
         m = await db.get(Merchant, resident.id)
+        was_active = m is not None and m.active
         if m is None:
             m = Merchant(resident_id=resident.id, name=body.name, nit=body.nit)
             db.add(m)
         m.name, m.nit, m.host_id, m.active = body.name, body.nit, body.host_id, body.active
         m.site_id, m.place = body.site_id, _text(body.place)
         m.hours, m.offer = _text(body.hours), _text(body.offer)
+        # Told once the role starts, by email and in the app (docs/adr/0051).
+        notified: list[str] = []
+        if m.active and not was_active:
+            notified = await welcome_merchant(
+                db, request.app.state.settings, resident, name=m.name, now=auth.utcnow()
+            )
         await db.commit()
-        return merchant_view(m, resident)
+        return {**merchant_view(m, resident), "notified": notified}
 
 
 @router.get("/operator/merchants")
