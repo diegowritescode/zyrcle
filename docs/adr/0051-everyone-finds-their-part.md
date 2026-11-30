@@ -1,12 +1,13 @@
 # ADR 0051: Everyone finds their part: welcome emails by role, a guide, a bar per person, the app on GitHub
 
-- Status: proposed (2026-11-30)
+- Status: accepted (2026-11-30)
 - Decided by: Diego pointed out that the deployed parts were disconnected: "no hay manera de que la
   gente que la use sepa que existe" (2026-11-30). Claude listed the gaps and proposed a guide, a bar
   that depends on who is signed in, and a welcome email when someone gets a part. Diego agreed to
   all of it, asked to use Resend "activamente" for new users according to their role, and chose
   GitHub releases for the app "por ahora, porque aún no está en Google Play". Claude designed the
-  rules below.
+  rules below. Diego confirmed them on 2026-11-30: "confirmo el adr, sube la rama, despliega y
+  publica el apk".
 
 ## Context
 By block 4 every party had a place: participants, collectors and merchants in the Android app,

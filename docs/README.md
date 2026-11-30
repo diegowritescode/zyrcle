@@ -11,7 +11,7 @@ the same commit.
 > `https://zyrcle-backend.deviego.xyz`, one VPS with Docker Compose, and ZyrcleChain v2, an
 > Avalanche L1 on Fuji whose admin powers are held by a 2-of-3 Safe.
 > Built and not deployed yet (2026-11-30): welcome emails by role, the guide at `/guia`, a bar per
-> person and the Android app on GitHub releases ([ADR 0051](adr/0051-everyone-finds-their-part.md), proposed).
+> person and the Android app on GitHub releases ([ADR 0051](adr/0051-everyone-finds-their-part.md), accepted).
 
 | I want to | Read |
 |---|---|
