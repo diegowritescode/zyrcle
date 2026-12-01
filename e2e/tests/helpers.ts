@@ -44,6 +44,10 @@ export async function openPage(browser: Browser, errors: Errors, name: string, m
   return page;
 }
 
+/** The app's first screen shows once per phone (docs/adr/0052); mark it seen before the app loads. */
+export const skipFirstScreen = (page: Page) =>
+  page.addInitScript(() => localStorage.setItem("zyrcle.firstScreen.seen", "e2e"));
+
 /** Horizontal overflow in pixels: 0 means the page fits its width. */
 export const overflow = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -87,6 +91,9 @@ export async function phone(browser: Browser, errors: Errors, name: string): Pro
   page.on("response", async (r) => {
     if (r.url().endsWith("/v1/auth/verify") && r.ok()) address = (await r.json()).address;
   });
+  // A phone that already saw the first screen (docs/adr/0052): these journeys start on Inicio.
+  // requests.spec.ts walks the first screen itself.
+  await skipFirstScreen(page);
   await page.goto(`${MOB}/`, { waitUntil: "networkidle" });
   for (let i = 0; i < 80 && !address; i++) await sleep(250);
   if (!address) throw new Error(`${name} did not sign in`);

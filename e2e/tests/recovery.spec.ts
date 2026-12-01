@@ -4,7 +4,7 @@
  * locked out. Runs after the journey: it moves the chain's clock forward.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { Errors, MOB, emailCode, overflow, rpc, sleep, sql } from "./helpers";
+import { Errors, MOB, emailCode, overflow, rpc, skipFirstScreen, sleep, sql } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -17,6 +17,7 @@ let fresh: Phone;
 async function newPhone(browser: import("@playwright/test").Browser, name: string): Promise<Phone> {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const page = await context.newPage();
+  await skipFirstScreen(page);
   const p: Phone = { page, session: null };
   errors.watch(page, name);
   page.on("dialog", (d) => d.accept());
