@@ -2,20 +2,21 @@ import { StyleSheet, View, type TextInputProps } from "react-native";
 import { Text, TextInput } from "@/ui/Text";
 import { colors, radius, space } from "./theme";
 
-type FieldProps = TextInputProps & { label: string; hint?: string };
+type FieldProps = TextInputProps & { label: string; hint?: string; error?: string };
 
-/** A labelled text input in the app's style. */
-export function Field({ label, hint, style, ...props }: FieldProps) {
+/** A labelled text input in the app's style. A mistake shows in red under it, instead of the hint. */
+export function Field({ label, hint, error, style, ...props }: FieldProps) {
   return (
     <View style={{ gap: space(1) }}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
         placeholderTextColor={colors.muted}
         accessibilityLabel={label}
-        style={[styles.input, style]}
+        accessibilityHint={error}
+        style={[styles.input, error ? styles.inputError : null, style]}
         {...props}
       />
-      {hint && <Text style={styles.hint}>{hint}</Text>}
+      {error ? <Text style={styles.error}>{error}</Text> : hint && <Text style={styles.hint}>{hint}</Text>}
     </View>
   );
 }
@@ -32,5 +33,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: colors.forestDark,
   },
+  inputError: { borderColor: colors.danger },
   hint: { fontSize: 12, color: colors.muted },
+  error: { fontSize: 12, color: colors.danger },
 });

@@ -54,6 +54,8 @@ export default function RootLayout() {
             <Stack.Screen name="pay" options={{ title: "Pagar" }} />
             <Stack.Screen name="shop" options={{ title: "Comercio" }} />
             <Stack.Screen name="spend" options={{ title: "Dónde gastar" }} />
+            <Stack.Screen name="start" options={{ headerShown: false, gestureEnabled: false }} />
+            <Stack.Screen name="request" options={{ title: "Solicitud" }} />
           </Stack>
           </RetiredGate>
         </NotificationsProvider>

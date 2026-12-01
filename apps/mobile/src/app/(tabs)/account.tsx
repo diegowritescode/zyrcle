@@ -15,6 +15,7 @@ import { CHAIN_ID, REPO_URL, WEB_URL } from "@/lib/config";
 import { REMINDER_MINUTES, sendTestNotification, type PushSupport, type RegistrationStep } from "@/lib/notifications";
 import { RecoveryAlerts } from "@/account/RecoveryAlerts";
 import { RecoverCard, RecoveryEmailCard } from "@/account/RecoveryEmailCard";
+import { AskForPartCard } from "@/requests/AskForPartCard";
 import { useNotifications } from "@/notifications/context";
 import { confirm } from "@/ui/confirm";
 import { Body, Button, Card, Heading, Muted, Notice, Title } from "@/ui/kit";
@@ -93,6 +94,9 @@ export default function Account() {
           <Button title="Abrir comercio" icon={<Store color={colors.white} size={18} />} onPress={() => router.push("/shop")} />
         </Card>
       )}
+
+      {/* Asking for the parts it does not have yet (docs/adr/0052). */}
+      <AskForPartCard parts={me.data ? { collector: !!me.data.collector, merchant: !!me.data.merchant } : null} />
 
       <RecoveryEmailCard />
       <RecoverCard />

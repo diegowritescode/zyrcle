@@ -6,6 +6,8 @@ import { StyleSheet, View } from "react-native";
 import { Text, TextInput } from "@/ui/Text";
 import { api } from "@/lib/api";
 import { handOver } from "@/lib/handOver";
+import { chargeTotal, restLine } from "@/lib/payPlan";
+import { bankSentence, MerchantBankCard } from "@/features/MerchantBankCard";
 import { Body, Button, Card, Chip, Heading, Muted, Notice, Pill } from "@/ui/kit";
 import { QrCode } from "@/ui/QrCode";
 import { Screen } from "@/ui/Screen";
@@ -35,6 +37,9 @@ export default function Shop() {
   const [period, setPeriod] = useState(periods[0].label);
   const [exporting, setExporting] = useState<ExportFormat | null>(null);
   const home = useQuery({ queryKey: ["merchant", token], queryFn: () => api.merchant(token!), enabled: token !== null, refetchInterval: 3_000 });
+  // Where Zyrcle transfers the pesos of a redemption, and whether it can be changed here (docs/adr/0052).
+  const bank = useQuery({ queryKey: ["merchantBank", token], queryFn: () => api.merchantBank(token!), enabled: token !== null });
+  const options = useQuery({ queryKey: ["requestOptions"], queryFn: api.requestOptions, staleTime: 60_000 });
   const live = home.data?.charges.find((c) => c.id === current?.id) ?? current;
 
   const run = async (job: () => Promise<void>) => {
@@ -87,13 +92,13 @@ export default function Shop() {
   }
 
   return (
-    <Screen>
+    <Screen keyboard>
       {home.data && <Muted>{home.data.name} · saldo {balance === null ? "—" : pesos(balance)}</Muted>}
       {error && <Notice text={error} />}
 
       {live && live.status !== "paid" && live.status !== "expired" ? (
         <Card style={{ gap: space(3), alignItems: "center" }}>
-          <Heading>Cobro de {pesos(live.amount_cop)}</Heading>
+          <Heading>Cobro de {pesos(chargeTotal(live))}</Heading>
           <QrCode value={live.qr} />
           <Muted>{live.concept} · {CHARGE[live.status]}</Muted>
           <Body style={{ textAlign: "center" }}>Que el cliente lo escanee con su app de Zyrcle. Vence en 10 minutos.</Body>
@@ -101,7 +106,7 @@ export default function Shop() {
         </Card>
       ) : (
         <Card style={{ gap: space(3) }}>
-          {live?.status === "paid" && <Notice text={`Recibiste ${pesos(live.amount_cop)}.`} tone="info" />}
+          {live?.status === "paid" && <Notice text={`${restLine(live) ?? `Recibiste ${pesos(live.amount_cop)}`}.`} tone="info" />}
           <Heading>Cobrar</Heading>
           <TextInput value={amount} onChangeText={setAmount} placeholder="Valor en pesos" keyboardType="number-pad" accessibilityLabel="Valor del cobro" style={styles.input} placeholderTextColor={colors.muted} />
           <TextInput value={concept} onChangeText={setConcept} placeholder="Concepto (opcional)" accessibilityLabel="Concepto" style={styles.input} placeholderTextColor={colors.muted} />
@@ -111,7 +116,11 @@ export default function Shop() {
 
       <Card style={{ gap: space(3) }}>
         <Heading>Cambiar ZYR a pesos</Heading>
-        <Muted>Zyrcle te transfiere los pesos a tu cuenta bancaria y retira esos ZYR.</Muted>
+        <Muted>
+          {bank.data
+            ? `Zyrcle te transfiere los pesos a tu cuenta ${bankSentence(bank.data)} y retira esos ZYR.`
+            : "Zyrcle te transfiere los pesos a tu cuenta bancaria y retira esos ZYR."}
+        </Muted>
         <TextInput value={redeem} onChangeText={setRedeem} placeholder="Cuántos pesos" keyboardType="number-pad" accessibilityLabel="Valor a cambiar" style={styles.input} placeholderTextColor={colors.muted} />
         <Button title="Solicitar el cambio" variant="outline" icon={<Banknote color={colors.forest} size={18} />} disabled={!(Number(redeem) > 0) || busy} onPress={cashOut} />
         {(home.data?.redemptions ?? []).map((r) => (
@@ -122,12 +131,17 @@ export default function Shop() {
         ))}
       </Card>
 
+      <MerchantBankCard account={bank.data} loading={bank.isPending} canChange={options.data?.bank === true} />
+
       <Card style={{ gap: space(2) }}>
         <Heading>Últimos cobros</Heading>
         {(home.data?.charges ?? []).length === 0 && <Muted>Aún no hay cobros.</Muted>}
         {(home.data?.charges ?? []).map((c) => (
           <View key={c.id} style={styles.row}>
-            <Text style={styles.rowText}>{pesos(c.amount_cop)} · {c.concept}</Text>
+            <View style={styles.rowMain}>
+              <Text style={styles.rowLabel}>{pesos(chargeTotal(c))} · {c.concept}</Text>
+              {restLine(c) && <Muted>{restLine(c)}</Muted>}
+            </View>
             <Pill label={CHARGE[c.status]} tone={c.status === "paid" ? "ok" : c.status === "open" || c.status === "paying" ? "busy" : "off"} />
           </View>
         ))}
@@ -162,4 +176,6 @@ const styles = StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space(2) },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space(2), paddingVertical: space(1) },
   rowText: { flex: 1, fontSize: 15, color: colors.forestDark },
+  rowMain: { flex: 1, gap: space(1) },
+  rowLabel: { fontSize: 15, color: colors.forestDark },
 });
