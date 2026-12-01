@@ -1,6 +1,6 @@
 # Zyrcle mobile app
 
-The resident and collector app (phase 3, [ADR 0006](../../docs/adr/0006-expo-mobile.md)): Expo SDK 58, React
+The resident, collector and merchant app (phase 3, [ADR 0006](../../docs/adr/0006-expo-mobile.md)): Expo SDK 58, React
 Native 0.88, Expo Router. Same palette and components style as the web app, same API and the same
 SIWE message through [`@zyrcle/client`](../../packages/client).
 

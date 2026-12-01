@@ -17,6 +17,9 @@ timeline
     2026-11-25 : APKs built on Diego's Mac : M18 and M19 deployed (00:55 UTC on the 26th)
     2026-11-26 : Sentry DSNs placed : One-minute API outage from sentry-sdk 3, fixed by a version cap : A phone's push fixed by a restart; Cuenta shows the registration
     2026-11-27 : The API's dependencies locked : A version code per APK : M21 merchant export and M20 host report, goals and ranking figures built : Diego confirms ADRs 0044 to 0046; deployed at 15:08 UTC : M23, the old residence names removed, deployed at 20:41 UTC
+    2026-11-28 : Dependabot's pull requests - new GitHub Actions, nginx 1.31 (deployed on the 29th)
+    2026-11-29 : Encrypted backups leave the server for R2 : M22 the collection center portal : The admin key leaves the server : The guardian gets its own key : New landing, mark and web sign-in by emailed code
+    2026-11-30 : Everyone finds their part - welcome emails by role, the guide at /guia, a bar per person (deployed on 12-01) : First public APK on GitHub, android-4
 ```
 
 ## 2025: the hackathon
@@ -394,6 +397,29 @@ and faded things out, so each scene's progress goes through a plain function fir
 elements Framer sets opacity as an attribute, which any CSS opacity overrides.
 The ring went to production as `572d02d` at 18:31 UTC, after CI passed on the pull request and on
 `main`, with a backup first; the live site showed no console errors and the WhatsApp button in place.
+
+## 2026-11-30: everyone finds their part
+
+Diego saw that the deployed parts did not lead to each other: there was no central guide for
+the web, and nobody could know the console existed unless they built it. He asked to use Resend
+actively, welcoming each new person according to their role, and to publish the app on GitHub
+"por ahora, porque aún no está en google play" ([ADR 0051](adr/0051-everyone-finds-their-part.md)). One block built it:
+
+- the API welcomes whoever gets a part, by email and, for collectors and merchants, by push,
+  written in the same transaction as the grant; each grant answers `notified`, so the console
+  says whether the person was told or the operator has to tell them (`376e465`);
+- the web has a guide at `/guia` with a section per party, and its bar shows each person their
+  own places and nobody else's; the hackathon's "Próximamente" pages became redirects to the
+  guide (`a8a03ca`);
+- `apps/mobile/scripts/release-apk.sh` publishes an APK as the latest GitHub release, always
+  named `zyrcle.apk`, so the link in the guide and the emails never changes (`822be1c`).
+
+Writing the welcomes found a leak: the sign-in codes of the center portal and of the web were
+left readable in the email outbox after sending, because only three named kinds were blanked.
+Every kind that starts with `code_` is blanked now. Diego confirmed the record and asked to ship
+it ("confirmo el adr, sube la rama, despliega y publica el apk"): pull request #11 passed CI,
+the release `android-4` was published at 23:58 UTC, and the images of `aacc8a8` went to
+production on 2026-12-01 at 00:03 UTC, with a backup first and no migration.
 
 ## Where the old things are
 

@@ -17,6 +17,9 @@ The code is the source of truth. This file was written from the router modules
 [`impact_routes.py`](../apps/api/src/zyrcle_api/impact_routes.py),
 [`payment_routes.py`](../apps/api/src/zyrcle_api/payment_routes.py),
 [`operator_auth.py`](../apps/api/src/zyrcle_api/operator_auth.py),
+[`report_routes.py`](../apps/api/src/zyrcle_api/report_routes.py),
+[`resident_login.py`](../apps/api/src/zyrcle_api/resident_login.py),
+[`center_portal.py`](../apps/api/src/zyrcle_api/center_portal.py),
 [`demo.py`](../apps/api/src/zyrcle_api/demo.py)), the services they call, and the tests in
 [`apps/api/tests`](../apps/api/tests). If you find a difference, the code wins: fix this file in the
 same commit ([ADR 0025](adr/0025-documentation-as-code.md)).
@@ -63,6 +66,7 @@ Who calls the API:
 |---|---|---|
 | Web app (`apps/web`) and Expo app (`apps/mobile`) | the shared client [`packages/client/src/api.ts`](../packages/client/src/api.ts) | public, participant, collector and demo routes |
 | Operator console (`apps/web`, `/console`) | [`apps/web/src/console/api.ts`](../apps/web/src/console/api.ts) | `/v1/operator/*` |
+| Collection center portal (`apps/web`, `/center`) | [`apps/web/src/center/api.ts`](../apps/web/src/center/api.ts) | `/v1/center/*` |
 | Containers | MQTT only, see [device-protocol.md](device-protocol.md) | no HTTP; operators register them with `POST /v1/operator/devices` |
 | Deploy scripts, seed, tests | the shared operator token | `/v1/operator/*` |
 
@@ -128,7 +132,7 @@ by hand):
 | `forbidden` | 403 | The container's access code is wrong or expired; not a collector; a bag that belongs to another collector; cancelling a turn that was already used; an admin-only route called by a non-admin |
 | `conflict` | 409 | The current state does not allow it: container offline, busy or being emptied; you already have an open session or collection; a state change the state machine refuses; a bag that is not sealed or has an open incident; an email that is already an operator; demoting yourself |
 | `invalid` | 422, or 413 | A bad QR or bag code; a material the container does not take; booking-time rules; a bag listed twice in a sale; an uploaded photo or statement that is not base64 (422) or is over 5 MB (413); a bank movement of the wrong sign for what it should pay |
-| `unavailable` | 503 | The unlock command could not reach the container's broker; ticket reading is off (no Anthropic key); the demo simulator does not answer |
+| `unavailable` | 503 | The unlock command could not reach the container's broker; ticket reading is off (no Anthropic key); payments need the chain; the Treasury operator key is not configured; the demo simulator does not answer |
 | `rate_limited` | 429 | Too many requests from one caller this minute (rate limits below). The `Retry-After` header says how many seconds to wait |
 | `consent_required` | 403 | `POST /v1/sessions` while `ZYRCLE_REQUIRE_CONSENT` is on and the participant has not accepted the policy in force |
 | `unreadable` | 422 | `POST /v1/operator/bank-statements`: no date and amount columns were found. `detail` says why |
@@ -138,14 +142,17 @@ by hand):
 | `too_many_bookings` | 409 | You already hold 3 upcoming bookings |
 | `too_soon` | 429 | A code was sent to that address less than 60 seconds ago. `detail` says `wait N seconds ...` |
 | `too_many_codes` | 429 | The daily code limit for that address (or participant) is reached |
-| `code_invalid` | 422, or 401 on `POST /v1/operator/login` | Wrong, expired, used or never requested code. On participant routes `detail` ends in `N attempts left` |
+| `code_invalid` | 422, or 401 on `POST /v1/operator/login`, `POST /v1/center/login` and `POST /v1/auth/email` | Wrong, expired, used or never requested code. On `POST /v1/me/email/verify` and `POST /v1/recovery` `detail` ends in `N attempts left`; the sign-in routes say `wrong or expired code` |
 | `invalid_email` | 422 | Not an email address |
 | `email_taken` | 409 | Another participant already verified that email |
 | `phone_in_use` | 409 | This phone already has deposits, bookings or an email, so it cannot receive another account |
 | `recovery_pending` | 409 | This phone is waiting for an older account; it cannot deposit or book until the recovery ends |
 | `recovery_in_progress` | 409 | This phone is already recovering a different account |
 | `recovery_unavailable` | 503 | Email, or account recovery, is not configured on this server |
-| `key_retired` | 403 | Sign-in only: this phone key's account was moved to another phone ([`api.py`](../apps/api/src/zyrcle_api/api.py), `verify`) |
+| `key_retired` | 403 | Sign-in only (`POST /v1/auth/verify`, `POST /v1/auth/email`): this key's account was moved to another phone ([`api.py`](../apps/api/src/zyrcle_api/api.py), `verify`; [`resident_login.py`](../apps/api/src/zyrcle_api/resident_login.py)) |
+| `needs_phone` | 403 | An email session ([ADR 0050](adr/0050-participants-sign-in-on-the-web-with-an-emailed-code.md)) on a route that needs the account's key |
+| `email_unavailable` | 503 | `POST /v1/auth/email/code` on a server without email |
+| `signature_required` | 422 | `POST /v1/auth/email` for an email no account uses, without the browser key's SIWE proof; the code is not spent |
 | `amount_mismatch` | 422 | Confirming a sale with a received amount different from the ticket total ([`sale_routes.py`](../apps/api/src/zyrcle_api/sale_routes.py)), by hand or by matching a bank movement; a bank debit that is not the redemption's amount |
 | `simulator` | the simulator's status (404, 409 or 422) | Demo routes only: the container simulator refused the request |
 
@@ -160,6 +167,8 @@ Errors that come back as a plain string, without a code:
 | 401 | `missing bearer token`, `invalid token`, `session ended: sign in again` | participant routes |
 | 401 | the sign-in failure reason, for example `wrong domain`, `message expired`, `unknown, expired or already used nonce` | `POST /v1/auth/verify` |
 | 401 | `missing bearer token`, `invalid operator token`, `this operator account is not active` | operator routes |
+| 401 | `missing bearer token`, `invalid center token`, `this account is not active` | center routes (`/v1/center/*` except the sign-in) |
+| 401 | the sign-in failure reason | `POST /v1/auth/email` with a bad SIWE proof |
 | 404 | `unknown resident` | `GET /v1/me` (not reachable in practice: the auth check fails first) |
 | 409 | `device already registered` | `POST /v1/operator/devices` |
 | 422 | the public-key parse error | `POST /v1/operator/devices` |
@@ -381,6 +390,8 @@ password, and the account still belongs to a key.
     `422 signature_required` and the code is not spent.
   - Either way the answer is `{token, resident_id, address, owner, email, via, created}`. A wrong
     or expired code gives `401 code_invalid`.
+  - The account's first verified email also gets a one-time welcome email with the guide's link
+    ([ADR 0051](adr/0051-everyone-finds-their-part.md)).
 
 **Email sessions.** Their token carries `via: "email"` and `em`, a keyed fingerprint of the email,
 instead of `key`. Every request checks that the account's email still has that fingerprint, so a
@@ -462,8 +473,8 @@ query string: `/v1/sessions/{session_id}/live?token=<JWT>`. Section 4 covers the
 
 ## 3. Endpoint reference
 
-102 endpoints when demo mode is on: 101 HTTP operations and 1 WebSocket. Without demo mode, the 5
-`/v1/demo` routes are not mounted, which leaves 97. Each section opens with a table of all its
+127 endpoints when demo mode is on: 126 HTTP operations and 1 WebSocket. Without demo mode, the 5
+`/v1/demo` routes are not mounted, which leaves 122. Each section opens with a table of all its
 routes; the details follow. Success codes are 200 unless the table says otherwise.
 
 The "Session", "Collection", "Bag", "Booking", "Recovery" and "Sale" objects that several routes
@@ -662,6 +673,7 @@ Errors, in the order they are checked:
 |---|---|
 | `422 invalid` | `not a Zyrcle container code` |
 | `409 recovery_pending` | this phone is waiting for an older account |
+| `403 consent_required` | `accept the data-processing policy before depositing` (only with `ZYRCLE_REQUIRE_CONSENT` on) |
 | `404 not_found` | `unknown container` |
 | `409 conflict` | `container is offline` |
 | `403 forbidden` | `access code is invalid or expired; scan the container again` |
@@ -815,6 +827,8 @@ email configured. The recovery routes also need smart accounts (`recovery_enable
 
 - Body: `email`, `code` (6 to 12 characters).
 - Returns `{email, email_verified_at}`.
+- The account's first verified email also gets a one-time welcome email with the guide's link
+  ([ADR 0051](adr/0051-everyone-finds-their-part.md)).
 - Errors: `503 recovery_unavailable`, `422 invalid_email`, `422 code_invalid`, `409 email_taken`.
 
 **`POST /v1/recovery/code`**
@@ -878,7 +892,7 @@ only on your own redemption (404 otherwise), and a second signature returns it u
 
 | Method and path | Body | Returns |
 |---|---|---|
-| `GET /v1/merchant` | | `{name, charges: [Payment], redemptions: [Redemption]}`. 403 for non-merchants |
+| `GET /v1/merchant` | | `{name, charges, redemptions}`: the last 20 charges and the last 20 redemptions (not `signing`), newest first. 403 for non-merchants |
 | `POST /v1/merchant/charges` | `{amount_cop, concept?}`: 1 to 1,000,000 pesos, a concept up to 120 characters | 201, the charge with its QR `zyrcle://p/<id>`, valid 10 minutes |
 | `POST /v1/merchant/redemptions` | `{amount_cop}`: 1 to 100,000,000 | 201, `{id, typed_data}`: an `Execute` that sends that ZYR to the Treasury's `redeem(ref)` |
 | `POST /v1/merchant/redemptions/{id}/sign` | `{signature, deadline, nonce}` | The redemption, `requested`; the relay worker puts it on chain (`pending`). 403 if the signature is not from this phone's key |
@@ -1128,8 +1142,8 @@ center it sells to, or null), for every site, by host and site name.
   container), `name` (up to 200), `accepted_materials` (at least one material), `area_mm2` and
   `depth_mm` (positive integers, used for the volume and fill estimates).
 - Returns `201` and `{id}`.
-- Errors: 422 (plain string) for unknown materials; `404 not_found` (unknown site). See Open
-  questions for an unknown device or a duplicate id.
+- Errors: 422 (plain string) for unknown materials; `404 not_found` (`unknown site`, `unknown
+  device`); `409 conflict` (`that container id exists`, `that device is already container <id>`).
 
 #### Deposits and money
 
@@ -1180,7 +1194,8 @@ nulls where no price is set.
   could be told or the role was already on ([ADR 0051](adr/0051-everyone-finds-their-part.md)).
 - Errors: `404 not_found` (`no participant has signed in with that`, `unknown host`).
 
-**`GET /v1/operator/collectors`** returns that object for every collector, by name.
+**`GET /v1/operator/collectors`** returns that object, without `notified`, for every collector, by
+name.
 
 **`POST /v1/operator/bags`**
 
@@ -1279,11 +1294,11 @@ The worker runs only when the chain and `ZYRCLE_OPERATOR_KEY_FILE` are configure
 | Method and path | Body | Returns |
 |---|---|---|
 | `POST /v1/operator/merchants` | `{address, name, nit, host_id?, active?, site_id?, place?, hours?, offer?}`: the participant's account address or phone key; the last four say where participants find it ([ADR 0041](adr/0041-participant-timeline-impact-and-where-to-spend.md)) | 201, `{resident_id, address, name, nit, host_id, active, site_id, place, hours, offer, notified}`, also when it updates an existing merchant (every field is replaced; blank texts become null). `notified` is how the merchant was welcomed when the role started: `email`, `push`, both or `[]` ([ADR 0051](adr/0051-everyone-finds-their-part.md)). The NIT is the KYC reference, checked off line. 404 if nobody signed in with that address, or for an unknown host; 422 if the site is not the merchant's host's |
-| `GET /v1/operator/merchants` | | Every merchant, by name, in the same shape |
+| `GET /v1/operator/merchants` | | Every merchant, by name, in the same shape without `notified` |
 | `GET /v1/operator/merchants/{resident_id}/export?start=&end=&format=` | | The same file as `GET /v1/merchant/export` for that merchant. 404 for an unknown one |
 | `GET /v1/operator/redemptions` | `?status=` (`requested`, `pending`, `settled`, `refunded` or `failed`) | The last 100 redemptions, newest first, with merchant name and NIT. Redemptions still `signing` are left out |
 | `POST /v1/operator/redemptions/{id}/settle` | `{bank_ref}` | The pesos were transferred: `settleRedemption` on chain lowers `backing` and retires the ZYR. 409 unless `pending`; 503 without the Treasury operator key |
-| `POST /v1/operator/redemptions/{id}/refund` | | `refundRedemption` returns the ZYR to the merchant's account. 503 without the Treasury operator key |
+| `POST /v1/operator/redemptions/{id}/refund` | | `refundRedemption` returns the ZYR to the merchant's account. 404 if unknown; 409 unless `pending`; 503 without the Treasury operator key |
 
 #### Health
 
@@ -1401,7 +1416,7 @@ drop or take out items.
 | `GET /v1/demo/containers` | public | every container with its live QR |
 | `GET /v1/demo/bags` | public | up to 30 open bags nobody has started, standing in for printed labels |
 | `GET /v1/demo/items` | public | the simulator's item catalog |
-| `POST /v1/demo/sessions/{session_id}/drop` | participant who owns the session | drop items into the container |
+| `POST /v1/demo/sessions/{session_id}/drop` | participant who owns the session (an email session too) | drop items into the container |
 | `POST /v1/demo/collections/{collection_id}/take-out` | collector who owns the collection | take material out |
 
 **`GET /v1/demo/containers`** returns `[{id, name, accepted_materials, online, busy, qr}]`, sorted
@@ -1440,8 +1455,8 @@ JWT or the shared token.
 | `GET /v1/center/purchases` | | The center's last 100 purchases, newest first. `stage` is `draft`, `rejected` (with `reason`), `accepted`, or `paid` once the sale's bank match is confirmed |
 | `GET /v1/center/purchases/{id}` | | One of them. 404 for another center's |
 | `GET /v1/operator/centers/{id}/users` | | The center's staff: `[{id, center_id, email, name, active, added_by, last_login_at, created_at}]` |
-| `POST /v1/operator/centers/{id}/users` | `{email, name}` | 201, the account with `notified` (`["email"]`: a welcome with the portal's link and how to sign in; `[]` with email off, [ADR 0051](adr/0051-everyone-finds-their-part.md)). 404 for an unknown center, 409 if the email already has a center account |
-| `PATCH /v1/operator/center-users/{id}` | `{name?, active?}` | The account, with `notified`. Deactivating it ends the session at once; switching it on again sends the welcome again (once a day) |
+| `POST /v1/operator/centers/{id}/users` | `{email, name}` | 201, the account with `notified` (`["email"]`: a welcome with the portal's link and how to sign in; `[]` with email off, [ADR 0051](adr/0051-everyone-finds-their-part.md)). 404 for an unknown center, 409 if the email already has a center account, `422 invalid_email` |
+| `PATCH /v1/operator/center-users/{id}` | `{name?, active?}` | The account, with `notified`. Deactivating it ends the session at once; switching it on again sends the welcome again (once a day). 404 for an unknown account |
 | `GET /v1/operator/purchases?status=` | | The last 100 purchases of every center (`draft`, `accepted` or `rejected`), each with `center_name`, `ticket_scan_id`, `reviewed_by`, `sale_id`, and per line the bag's `material`, Zyrcle's `bag_g` and `bag_status` |
 | `GET /v1/operator/purchases/{id}` | | One of them |
 | `POST /v1/operator/purchases/{id}/accept` | | `{purchase, sale}`: the sale recorded exactly as `POST /v1/operator/sales` would (same checks, bag-balance incidents, notices to participants), with the center as buyer and the photo as its ticket scan. 409 if the purchase is not a draft or a bag is no longer sealed |
@@ -1458,11 +1473,12 @@ The photo is read with `GET /v1/operator/ticket-scans/{id}/image`.
 
 **Handshake.** The token must be a valid participant JWT, and the session must exist and belong to
 that participant. Otherwise the server closes the socket before accepting it. The code passes close
-code 4401 (bad token or unknown session) or 4404 (someone else's session), but because the socket
+code 4401 (bad token, unknown session, or a session that ended) or 4404 (someone else's session),
+but because the socket
 was never accepted, the client sees the handshake refused with HTTP 403, not a close code
 (`test_websocket_rejects_other_residents` in [`test_e2e.py`](../apps/api/tests/test_e2e.py)). Like
-the HTTP routes, the socket checks that the token's `key` still owns the account, so a phone whose
-account moved elsewhere cannot open it.
+the HTTP routes, the socket checks that the token's `key` still owns the account, or that an email
+session's email has not changed, so a phone whose account moved elsewhere cannot open it.
 
 **Messages.** The server only sends. It never reads what the client sends.
 
@@ -1517,9 +1533,12 @@ which calls are safe to repeat.
 | `POST /v1/collections/{id}/finish` | `409 conflict` (`the container is not open`) |
 | `POST /v1/sessions` | `409 conflict` (`you already have an open session`) while the first is active |
 | `POST /v1/collections` | `409 conflict` (`you already have a collection open`) |
-| `POST /v1/auth/verify`, `POST /v1/operator/login` | 401: the nonce or code was used |
+| `POST /v1/auth/verify`, `POST /v1/auth/email`, `POST /v1/operator/login`, `POST /v1/center/login` | 401: the nonce or code was used |
 | `POST /v1/recovery` | `422 code_invalid`: the first call used the code. With a new code for the same account, it returns the live recovery |
 | `POST /v1/operator/sales` | `409 conflict`: the bags are already `sold` |
+| `POST /v1/center/purchases` | `409 conflict`: the bags are already in a purchase |
+| `POST /v1/operator/purchases/{id}/accept`, `/reject` | `409 conflict` (`this purchase is <status>`) |
+| `POST /v1/operator/operators`, `POST /v1/operator/centers/{id}/users` | `409 conflict`: the email already has an account |
 | `POST /v1/operator/bags`, `/hosts`, `/sites` | creates another batch, host or site; nothing checks for duplicates |
 | `POST /v1/operator/centers` | `409 conflict`: a center with that name exists |
 | `POST /v1/operator/ticket-scans` | reads the photo again and stores another scan (and calls the model again) |
@@ -1599,13 +1618,16 @@ print(json.dumps(create_app(s).openapi(), indent=2))'
    `collection_routes.py`; sales in `sale_routes.py`; collection centers in `center_routes.py`;
    ticket scans in `ticket_routes.py`; bank statements in `bank_routes.py`; certificates in
    `impact_routes.py`; payments and merchants in `payment_routes.py`; operator accounts in
-   `operator_auth.py`; demo-only routes in `demo.py`. A new area gets a new module with
+   `operator_auth.py`; host reports and goals in `report_routes.py`; participants' web sign-in in
+   `resident_login.py`; the center portal in `center_portal.py`; demo-only routes in `demo.py`. A new area gets a new module with
    `APIRouter(prefix="/v1/...", tags=[...])`, included in `create_app` in `main.py`. A new route is
    rate limited by its class on its own; a new route that sends emailed codes must be added to
    `CODE_ROUTES` in `ratelimit.py`.
 2. **Declare who may call it** with the existing dependencies: `Resident` (from `deps.py`) for a
-   participant, `Operator` for any operator (it gives the email to record), `AdminWho` (from
-   `operator_auth.py`) for admins, nothing for public. Do not read the header yourself.
+   participant signed in with their key, `ResidentAny` for routes an email session may also use
+   ([ADR 0050](adr/0050-participants-sign-in-on-the-web-with-an-emailed-code.md)), `Operator` for
+   any operator (it gives the email to record), `AdminWho` (from `operator_auth.py`) for admins,
+   `Center` (from `center_portal.py`) for center staff, nothing for public. Do not read the header yourself.
 3. **Model the request with Pydantic**, with limits on every field (`Field(max_length=...)`,
    `ge`/`le`, patterns for ids and addresses). Lowercase addresses on the way in.
 4. **Shape the response with a `*_view` function** that follows section 1: integer grams and pesos,
@@ -1620,7 +1642,8 @@ print(json.dumps(create_app(s).openapi(), indent=2))'
    through an outbox and a worker ([repository.md](repository.md), "Conventions").
 7. **Update the client** that calls it: [`packages/client/src/api.ts`](../packages/client/src/api.ts)
    for public, participant, collector and demo routes, or
-   [`apps/web/src/console/api.ts`](../apps/web/src/console/api.ts) for operator routes. Add the
+   [`apps/web/src/console/api.ts`](../apps/web/src/console/api.ts) for operator routes, or
+   [`apps/web/src/center/api.ts`](../apps/web/src/center/api.ts) for center routes. Add the
    TypeScript types, and a Spanish message in the client's error helpers if users can hit the error.
 8. **Test it** in [`apps/api/tests`](../apps/api/tests). The suite runs end to end against Postgres
    and Mosquitto; tests marked `integration` need `docker compose -f dev/compose.yml up -d` first

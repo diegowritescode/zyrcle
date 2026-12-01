@@ -1,8 +1,8 @@
 # Zyrcle v1: one campus, the full loop
 
 > Status: **deployed**. Block 1 (M1 to M4) on 2026-11-22, block 2 (M5 to M7) on 2026-11-23.
-> Planned 2026-11-22. M7's checklist still waits for Diego: the off-site backup bucket, legal
-> review, Google Play and the chain for real money. The hardware track (H) has not started. What
+> Planned 2026-11-22. M7's checklist still waits for Diego: legal review, Google Play and the
+> chain for real money. The hardware track (H) has not started. What
 > came next, block 3, is deployed too: [roadmap-blocks-3-4.md](roadmap-blocks-3-4.md).
 
 ## What v1 means
@@ -153,10 +153,10 @@ H  Weighing station: hardware track, in parallel
 - **Decision:** [ADR 0028](adr/0028-pilot-readiness.md). Built in block 2: backups with a restore
   check, health and alerts, consent, production switches, Slither review. Daily backup cron
   installed on 2026-11-23. Block 3 added to the checklist: error reports and an uptime check
-  (M10), encrypted off-site copies (M11, built; they wait for the bucket and the key), a health
+  (M10), encrypted off-site copies (M11, running since 2026-11-29), a health
   check that tells a quiet chain from a stalled one (amendment), the guardian's own key and every
-  admin power behind a 2-of-3 Safe (M17). Waiting for Diego: the bucket, the lawyer, the Play
-  account, the chain decision.
+  admin power behind a 2-of-3 Safe (M17). Waiting for Diego: the lawyer, the Play account, the
+  chain decision.
 
 ### H. Weighing station (hardware track, in parallel)
 - **Why:** an autonomous container with a camera and NIR is the long-term design, but the pilot

@@ -1,12 +1,14 @@
 # Zyrcle web app
 
-The hackathon's interface (May 2025), kept as it was designed (eco palette, shadcn/ui components,
-landing, the dashboard) and wired to the rebuilt backend in [`apps/api`](../api). Live at
+Started from the hackathon's interface (May 2025: shadcn/ui components, the eco palette, the
+dashboard) and wired to the rebuilt backend in [`apps/api`](../api); since
+[ADR 0049](../../docs/adr/0049-new-landing-and-brand.md) it opens with a 3D scroll landing and
+wears the platform's new mark and type. Live at
 https://zyrcle.deviego.xyz.
 
 | Route | What it shows | Data |
 |---|---|---|
-| `/` | Landing | Live totals from `GET /v1/stats` instead of the hackathon's made-up figures |
+| `/` | The 3D scroll landing, and the cycle told with the ring of the mark ([ADR 0049](../../docs/adr/0049-new-landing-and-brand.md)) | none |
 | `/guia` | The guide, for everyone who uses Zyrcle rather than works on it ([ADR 0051](../../docs/adr/0051-everyone-finds-their-part.md)): one section per party (`#participantes`, `#recolectores`, `#comercios`, `#instituciones`, `#centros`, `#operadores`), how to install the APK (`#instalar`), how to verify a certificate (`#verificar`) and which emails Zyrcle sends (`#correos`). The welcome emails link to these ids | none |
 | `/entrar` | Participants' sign-in and sign-up with an emailed code ([ADR 0050](../../docs/adr/0050-participants-sign-in-on-the-web-with-an-emailed-code.md)) | `POST /v1/auth/email/code`, `POST /v1/auth/email` |
 | `/center` | The collection centers' portal ([ADR 0048](../../docs/adr/0048-center-portal.md)): sign-in by email code, then their purchases | `/v1/center/*` |
@@ -35,11 +37,11 @@ The console's tabs ([`src/pages/Console.tsx`](src/pages/Console.tsx), one compon
 | Revisión | Approve or reject deposits in review |
 | Incidentes | Resolve mass-balance incidents with a note |
 | Recolección | Name collectors and the institution whose containers they empty ([ADR 0042](../../docs/adr/0042-collector-fill-alerts-and-earnings.md)), print bag labels, follow collections |
-| Ventas | Read the scale ticket from a photo ([ADR 0038](../../docs/adr/0038-reading-scale-tickets-with-ai.md)), record the sale (prefilled from the photo), match it with the bank statement (CSV or Excel, [ADR 0039](../../docs/adr/0039-bank-statement-matching.md)) or by hand, and read each sale's settlement report |
+| Ventas | Accept or return the collection centers' purchase drafts ([ADR 0048](../../docs/adr/0048-center-portal.md)); read the scale ticket from a photo ([ADR 0038](../../docs/adr/0038-reading-scale-tickets-with-ai.md)), record the sale (prefilled from the photo), match it with the bank statement (CSV or Excel, [ADR 0039](../../docs/adr/0039-bank-statement-matching.md)) or by hand, and read each sale's settlement report |
 | Certificados | Preview and issue a host's or site's monthly certificate, with its PDF; a host's monthly report (opt-in, emails, last reports), its goals and its sites', and the UI GreenMetric workbook ([ADR 0046](../../docs/adr/0046-host-monthly-report-goals-and-rankings.md)) |
 | Comercios | Name merchants with their campus, place, hours and what they sell, shown in "Dónde gastar" ([ADR 0041](../../docs/adr/0041-participant-timeline-impact-and-where-to-spend.md)); settle or refund their redemptions of ZYR for pesos; export a merchant's movements for a range of days as Excel or CSV ([ADR 0045](../../docs/adr/0045-merchant-accounting-export.md)) |
 | Sedes | Create hosts and set their payout address; create sites and set their hours |
-| Precios | Centros de acopio ([ADR 0037](../../docs/adr/0037-prices-per-collection-center.md)): each center, its price per material with the suggested median of its sales, and the sites that sell to it; then the general reference prices |
+| Precios | Centros de acopio ([ADR 0037](../../docs/adr/0037-prices-per-collection-center.md)): each center, its price per material with the suggested median of its sales, and the sites that sell to it, and its staff accounts for the portal at `/center` ([ADR 0048](../../docs/adr/0048-center-portal.md)); then the general reference prices |
 | Operadores | Admins only: add, rename, promote, demote or deactivate operators |
 
 ## Wallet
@@ -85,7 +87,8 @@ npm run dev                                       # http://localhost:8080
 
 Build-time settings (`VITE_*`, defaults in [`src/lib/config.ts`](src/lib/config.ts)):
 `VITE_API_URL`, `VITE_SIWE_DOMAIN`, `VITE_CHAIN_ID`, `VITE_RPC_URL`, `VITE_TREASURY_ADDRESS`,
-`VITE_IPFS_GATEWAY` (its origin must also be in the CSP), and `VITE_SENTRY_DSN` with
+`VITE_IPFS_GATEWAY` (its origin must also be in the CSP), `VITE_CONTACT_WHATSAPP` (the landing's
+contact button, digits with the country code; empty hides it), and `VITE_SENTRY_DSN` with
 `VITE_RELEASE` for error reports.
 
 ## Error reports

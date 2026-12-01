@@ -19,7 +19,7 @@ Alembic's own.
 6. [Invariants: schema versus code](#6-invariants-schema-versus-code)
 7. [Migrations](#7-migrations)
 8. [Data that must never be stored](#8-data-that-must-never-be-stored)
-9. [Discrepancies found](#9-discrepancies-found)
+9. [Discrepancies found](#9-discrepancies-found-while-writing-this-and-what-happened-to-them)
 
 ## 1. Overview
 
@@ -52,7 +52,7 @@ Alembic's own.
   `alembic check` fails when `models/` and the migrated schema differ in what it compares. It
   compares tables, columns, column types ([`env.py`][env] sets `compare_type=True`), nullability,
   indexes, unique constraints and foreign keys. It does not compare CHECK constraints or server
-  defaults. [Section 9](#9-discrepancies-found) lists a gap this caused.
+  defaults. [Section 9](#9-discrepancies-found-while-writing-this-and-what-happened-to-them) lists a gap this caused.
 
 ### Units
 
@@ -100,7 +100,8 @@ Alembic's own.
 - **Foreign keys** are named `<table>_id`. Exceptions: `collector_id` on `bag` and `collection`
   points to `resident.id` (not to `collector`), `merchant_id` and `payer_id` on `payment_request`
   and `redemption_request` point to `resident.id` (not to `merchant`), `new_resident_id` points to
-  `resident.id`, `line_id` points to `sale_line.id`, and `center_id` points to
+  `resident.id`, `line_id` points to `sale_line.id`, `statement_id` points to
+  `bank_statement.id`, `session_id` points to `deposit_session.id`, and `center_id` points to
   `collection_center.id`.
 - **Logical links without a foreign key:** `settlement.party_ref`, `incident.bag_ids`,
   `bank_line.matched_id` (a sale or a redemption, as `matched_kind` says), and
@@ -145,8 +146,9 @@ without limit.
 
 **Backups.** [`deploy/backup.sh`][backup] dumps the database every day on the VPS, keeps 14 days,
 and with `--check` restores a dump into a throwaway Postgres to prove it ([ADR 0028][adr-0028]).
-`deploy.sh` also runs it before every migration ([ADR 0032][adr-0032]). Encrypted copies off the
-VPS are built ([ADR 0034][adr-0034]) and wait for the bucket and the `age` key. The ticket photos
+`deploy.sh` also runs it before every migration ([ADR 0032][adr-0032]). Since 2026-11-29 an
+encrypted copy goes off the VPS every day at 03:40 UTC to a Cloudflare R2 bucket
+([ADR 0034][adr-0034]); the first restore drill passed ([history](history.md)). The ticket photos
 are in the database, so the backups carry them.
 
 ## 2. Entity-relationship diagrams
@@ -504,7 +506,9 @@ sites ([ADR 0011][adr-0011], [ADR 0013][adr-0013]).
 
 **Written by:** `create_host` in [`setup_routes.py`][setup-routes] (`POST /v1/operator/hosts`); `update_host` in
 [`sale_routes.py`][sale-routes] (`PATCH /v1/operator/hosts/{id}`), which also makes waiting sale
-lines retry at once when it sets an address; [`demo_seed.py`][demo-seed]; migration `0005`, which created one
+lines retry at once when it sets an address; `set_reporting` in [`report_routes.py`][report-routes]
+(`PUT /v1/operator/hosts/{id}/reporting`: `monthly_report`, `report_emails`, `monthly_goal_kg`);
+[`demo_seed.py`][demo-seed]; migration `0005`, which created one
 `residential` host per existing residence, with the same id.
 **Read by:** [`settlement.py`][settlement] (host shares), [`public.py`][public] (host dashboards),
 operator routes.
@@ -533,7 +537,8 @@ building, a residential complex. It was the `residence` table until migration `0
 - `ix_site_host_id`, `ix_site_center_id`.
 
 **Written by:** `create_site` and `set_schedule` in [`setup_routes.py`][setup-routes];
-`set_site_center` in [`center_routes.py`][center-routes] (`center_id`); [`demo_seed.py`][demo-seed].
+`set_site_center` in [`center_routes.py`][center-routes] (`center_id`); `set_site_goal` in
+[`report_routes.py`][report-routes] (`monthly_goal_kg`); [`demo_seed.py`][demo-seed].
 **Read by:** [`bookings.py`][bookings] (hours and capacity), [`settlement.py`][settlement] (which
 host a bag's material came from), `reference_price` in [`centers.py`][centers] (which center's
 price an advance uses), [`public.py`][public].
@@ -799,7 +804,8 @@ Marks a participant as a collector. A collector is paid at the same account as a
   [`collection.py`][collection] checks it.
 
 **Written by:** `name_collector` in [`collection_routes.py`][collection-routes] (insert or update,
-found by account address or phone key).
+found by account address or phone key); `_complete` in [`recovery_worker.py`][recovery-worker]
+(moves the new phone's row to the account, or deletes it when the account already has one).
 **Read by:** [`collection.py`][collection], [`api.py`][api] (`/v1/me`), operator listings.
 
 #### `bag`
@@ -824,8 +830,9 @@ A bag with a printed QR, holding one material.
 
 **Written by:** `create_bags` in [`collection_routes.py`][collection-routes] and
 [`demo_seed.py`][demo-seed] (status `open`); `add_fill` (collector), `_close_fill` (grams) and
-`seal_bag` (sealed) in [`collection.py`][collection]; `record_sale` in [`sale_routes.py`][sale-routes]
-(sold); `_settle` in [`settlement.py`][settlement] (settled).
+`seal_bag` (sealed) in [`collection.py`][collection]; `create_sale` in [`sale_routes.py`][sale-routes]
+(sold), called by `record_sale` and by `accept_purchase` in [`center_portal.py`][center-portal];
+`_settle` in [`settlement.py`][settlement] (settled).
 **Read by:** [`settlement.py`][settlement], [`sale_routes.py`][sale-routes], [`demo.py`][demo].
 
 #### `collection`
@@ -921,8 +928,8 @@ Who opens each kind:
   weight differs from `expected_g`. Its `bag_ids` are filled in when the collection closes.
 - `collection_balance`: `on_measurement` in [`collection.py`][collection], when what left the
   container (`tare_g − final_g`) differs from the sum of the fills' grams.
-- `bag_balance`: `record_sale` in [`sale_routes.py`][sale-routes], when the buyer's weight differs
-  from `bag.grams`.
+- `bag_balance`: `create_sale` in [`sale_routes.py`][sale-routes] (a sale recorded by an operator,
+  or a center's purchase accepted), when the buyer's weight differs from `bag.grams`.
 
 Constraints and indexes:
 
@@ -955,8 +962,9 @@ sells to one, and its price per material sizes the advances of that site's depos
 
 **Written by:** `create_center` in [`center_routes.py`][center-routes]
 (`POST /v1/operator/centers`).
-**Read by:** [`center_routes.py`][center-routes], `record_sale` in [`sale_routes.py`][sale-routes],
-`scan_view` in [`ticket_routes.py`][ticket-routes].
+**Read by:** [`center_routes.py`][center-routes], `create_sale` in [`sale_routes.py`][sale-routes],
+`scan_view` in [`ticket_routes.py`][ticket-routes], [`center_portal.py`][center-portal] (the
+portal's sign-in and session check; `submit_purchase` locks the center's row).
 
 #### `center_price`
 
@@ -1061,7 +1069,8 @@ A photo of a scale ticket and what the model read from it, kept for audit.
 - The arithmetic checks and the proposed bags are computed when the scan is read back, not stored.
 
 **Written by:** `scan_ticket` in [`ticket_routes.py`][ticket-routes]
-(`POST /v1/operator/ticket-scans`); `record_sale` in [`sale_routes.py`][sale-routes] (`sale_id`).
+(`POST /v1/operator/ticket-scans`); `submit_purchase` in [`center_portal.py`][center-portal]
+(inserts a center's photos as `kept`); `create_sale` in [`sale_routes.py`][sale-routes] (`sale_id`).
 **Read by:** [`ticket_routes.py`][ticket-routes].
 
 ### 3.3d Bank statements
@@ -1141,7 +1150,8 @@ means an operator saw the money in the bank.
 - `sale_status_valid`, `sale_total_positive` (`total_cop > 0`).
 - `ix_sale_center_id`.
 
-**Written by:** `record_sale` and `confirm_sale` in [`sale_routes.py`][sale-routes], and
+**Written by:** `create_sale` (called by `record_sale` and by `accept_purchase` in
+[`center_portal.py`][center-portal]) and `confirm_sale` in [`sale_routes.py`][sale-routes], and
 `match_line` in [`bank_routes.py`][bank-routes], which confirms through the same
 `apply_bank_match`. Confirming requires the amount the bank received to equal `total_cop`.
 **Read by:** [`settlement.py`][settlement] (only lines of confirmed sales are claimed; the evidence
@@ -1178,7 +1188,7 @@ settlement worker's queue (see [section 5](#5-outbox-tables-and-workers)).
 - `sale_line_due_idx` on `(status, next_attempt_at)`: the worker's claim query.
 - `ix_sale_line_sale_id`.
 
-**Written by:** `record_sale` in [`sale_routes.py`][sale-routes] (inserts `pending` lines);
+**Written by:** `create_sale` in [`sale_routes.py`][sale-routes] (inserts `pending` lines);
 `SettlementWorker` in [`settlement.py`][settlement]; `resolve_incident` in
 [`collection_routes.py`][collection-routes] and `update_host` in [`sale_routes.py`][sale-routes],
 which set `next_attempt_at = now()` on waiting lines.
@@ -1385,7 +1395,7 @@ participant, collectors included. A participant is their account, not their phon
 | `id` | uuid | no | Primary key. |
 | `address` | varchar(42) | no | Unique. Where the participant's ZYR lives: their smart account, at the address the account factory predicts for their first phone key. It does not change once set. It equals `owner_address` when smart accounts are not configured, and for residents created before them until their next sign-in. |
 | `owner_address` | varchar(42) | no | Unique. The phone key that signs in and controls the account. A recovery replaces it. |
-| `email` | varchar(254) | yes | Unique. The verified recovery email, lowercase. Set only after the participant typed the code sent to it. |
+| `email` | varchar(254) | yes | Unique. The verified email, lowercase: recovery on a new phone and sign-in on the web ([ADR 0050][adr-0050]). Set only after the participant typed a code sent to it. |
 | `email_verified_at` | timestamptz | yes | |
 | `privacy_version` | varchar(16) | yes | The data-processing policy the participant accepted (its date, for example `2026-11-22`), or null. Since migration `0011` ([ADR 0028][adr-0028]). |
 | `privacy_accepted_at` | timestamptz | yes | When they accepted it. |
@@ -1394,16 +1404,20 @@ participant, collectors included. A participant is their account, not their phon
 - `resident_owner_address_key` (unique): sign-in finds the resident by the signing key.
 - `resident_address_key` (unique): one resident per account. A key whose account moved to another
   phone would get the same predicted address, so sign-in refuses it (`key_retired`).
-- `resident_email_key` (unique): an email identifies exactly one account for recovery.
+- `resident_email_key` (unique): an email identifies exactly one account, for recovery and web
+  sign-in.
 
 **Written by:** `verify_siwe` in [`auth.py`][auth] (creates a resident on a key's first sign-in;
-gives older residents their account address); `verify_email` in [`email_codes.py`][email-codes]
+gives older residents their account address); `login` in [`resident_login.py`][resident-login]
+(web sign-in by emailed code, [ADR 0050][adr-0050]: creates the account with the browser key and
+sets `email`, `email_verified_at`); `verify_email` in [`email_codes.py`][email-codes]
 and `ensure_account` in [`recovery.py`][recovery]; `consent` in [`api.py`][api]
 (`POST /v1/me/consent`, the privacy columns); `_complete` in
 [`recovery_worker.py`][recovery-worker] (sets the new `owner_address` and deletes the new phone's
 own resident).
-**Read by:** almost everything. `resident_dep` in [`deps.py`][deps] checks `owner_address` against
-the token on every request, so a recovery ends the old phone's session at once.
+**Read by:** almost everything. `caller_dep` in [`deps.py`][deps] checks every request: a key
+session needs `owner_address` to still match (a recovery ends the old phone's session at once);
+an email session needs `resident.email` unchanged.
 
 #### `auth_nonce`
 
@@ -1489,8 +1503,9 @@ A **lease** is a time during which a claimed row is left alone by other workers.
 `RecoveryWorker` in [`recovery_worker.py`][recovery-worker].
 **What a completed recovery changes,** in one transaction (`_complete`): it deletes the account's
 old push tokens; moves the new phone's push tokens, deposit sessions and bookings to the account;
-deletes the new phone's notifications; deletes the new phone's resident (its `email_code` rows
-cascade); and sets `resident.owner_address` to the new key.
+deletes the new phone's notifications; moves the new phone's collector role to the account
+(deleting it if the account already is a collector); deletes the new phone's resident (its
+`email_code` rows cascade); and sets `resident.owner_address` to the new key.
 
 ### 3.6 Push and email
 
@@ -1523,8 +1538,8 @@ The outbox for push notifications. It is written in the transaction that caused 
 |---|---|---|---|
 | `id` | uuid | no | Primary key. |
 | `resident_id` | uuid | no | FK → `resident.id`: who to notify. |
-| `kind` | varchar(32) | no | `deposit_review`, `deposit_rejected`, `deposit_approved`, `payout_confirmed`, `settlement_paid`, `deposit_sold`, `container_full` ([ADR 0041](adr/0041-participant-timeline-impact-and-where-to-spend.md), [ADR 0042](adr/0042-collector-fill-alerts-and-earnings.md)), `recovery_started`, `recovery_done`, `recovery_cancelled`, `payment_received`, `redemption_settled` or `redemption_refunded`. |
-| `dedupe_key` | varchar(120) | no | Unique. `<kind>:<id of the cause>`, for example `payout_confirmed:<payout id>`. |
+| `kind` | varchar(32) | no | `deposit_review`, `deposit_rejected`, `deposit_approved`, `payout_confirmed`, `settlement_paid`, `deposit_sold`, `container_full` ([ADR 0041](adr/0041-participant-timeline-impact-and-where-to-spend.md), [ADR 0042](adr/0042-collector-fill-alerts-and-earnings.md)), `recovery_started`, `recovery_done`, `recovery_cancelled`, `payment_received`, `redemption_settled`, `redemption_refunded` or `role_granted` (an operator named them collector or merchant, [ADR 0051][adr-0051]). |
+| `dedupe_key` | varchar(120) | no | Unique. Usually `<kind>:<id of the cause>`, for example `payout_confirmed:<payout id>`; a role grant is `role_granted:<collector or merchant>:<resident id>:<date>` (at most once a day), a redemption decision `redemption:<id>:<status>`. |
 | `title` | varchar(120) | no | Notification title. |
 | `body` | varchar(400) | no | Notification text. |
 | `data` | jsonb | no | What the app opens: `url`, plus ids such as `session_id`, `tx_hash` or `recovery_id`. |
@@ -1545,8 +1560,9 @@ The outbox for push notifications. It is written in the transaction that caused 
 
 **Written by:** `enqueue` in [`notifications.py`][notifications], called from
 [`sessions.py`][sessions], [`payouts.py`][payouts], [`settlement.py`][settlement],
-[`recovery.py`][recovery], [`recovery_worker.py`][recovery-worker] and [`payments.py`][payments];
-`NotificationWorker`; `_complete` in [`recovery_worker.py`][recovery-worker] (deletes
+[`recovery.py`][recovery], [`recovery_worker.py`][recovery-worker], [`payments.py`][payments],
+[`fill.py`][fill] (`container_full`), [`participant.py`][participant] (`deposit_sold`, from
+`create_sale`) and [`welcome.py`][welcome] (`role_granted`); `NotificationWorker`; `_complete` in [`recovery_worker.py`][recovery-worker] (deletes
 the new phone's rows).
 
 #### `email_message`
@@ -1557,8 +1573,8 @@ through Resend's HTTP API ([ADR 0010][adr-0010]).
 | Column | Type | Null | Meaning |
 |---|---|---|---|
 | `id` | uuid | no | Primary key. Also the `Idempotency-Key` sent to Resend. |
-| `kind` | varchar(32) | no | `code_verify`, `code_recover`, `code_operator`, `recovery_started`, `recovery_cancelled`, `recovery_done`, `alert` (a health warning to each active admin, [ADR 0028][adr-0028]), or `monthly_report` (a host's certificate with its PDF, [ADR 0046][adr-0046]). |
-| `dedupe_key` | varchar(120) | no | Unique. For example `code:<email_code id>`, `code_operator:<operator_code id>`, `recovery_started:<recovery id>`, `alert:<warning kind>:<day>:<email>` (at most one per kind, day and admin) or `monthly-report:<report id>:<email>`. |
+| `kind` | varchar(32) | no | `code_verify`, `code_recover`, `code_operator`, `code_center`, `code_resident` (one per sign-in audience: the console, the center portal, a participant on the web), `recovery_started`, `recovery_cancelled`, `recovery_done`, `alert` (a health warning to each active admin, [ADR 0028][adr-0028]), `monthly_report` (a host's certificate with its PDF, [ADR 0046][adr-0046]), or `welcome_resident`, `welcome_collector`, `welcome_merchant`, `welcome_operator`, `welcome_center`, `welcome_report` (someone was given a part, [ADR 0051][adr-0051]). |
+| `dedupe_key` | varchar(120) | no | Unique. For example `code:<email_code id>`, `code_<audience>:<operator_code id>`, `recovery_started:<recovery id>`, `alert:<warning kind>:<day>:<email>` (at most one per kind, day and admin), `monthly-report:<report id>:<email>`, `welcome_resident:<resident id>` (once ever), `welcome_<collector, merchant, operator or center>:<id>:<date>` (at most once a day) or `welcome_report:<host id>:<first 16 hex of the email's SHA-256>` (once per host and address). |
 | `to` | varchar(254) | no | Recipient. `to` is an SQL keyword: quote it in raw SQL. |
 | `subject` | varchar(200) | no | Subject. |
 | `text_body` | text | no | Plain-text body. |
@@ -1576,13 +1592,17 @@ through Resend's HTTP API ([ADR 0010][adr-0010]).
   NOTHING`.
 - `email_message_status_valid`.
 - `email_message_due_idx` on `(status, next_attempt_at)`: the worker's claim query.
-- For the three `code_*` kinds, the worker replaces the subject with "Código de Zyrcle" and empties
-  both bodies when the row ends `sent` or `failed` ([section 8](#8-data-that-must-never-be-stored)).
+- For every kind that starts with `code_` (`is_code_kind` in [`mail.py`][mail]: the participants'
+  codes and the sign-in codes of each audience), the worker replaces the subject with "Código de
+  Zyrcle" and empties both bodies when the row ends `sent` or `failed`
+  ([section 8](#8-data-that-must-never-be-stored)).
 
 **Written by:** `enqueue_email` in [`mail.py`][mail], called from
 [`email_codes.py`][email-codes], [`recovery.py`][recovery], [`recovery_worker.py`][recovery-worker],
-[`operator_auth.py`][operator-auth] and the `AlertWorker` in [`health.py`][health]; `EmailWorker`
-in [`mail.py`][mail].
+[`operator_auth.py`][operator-auth] (`issue_login_code`, for the console, the center portal and the
+web sign-in), the `AlertWorker` in [`health.py`][health], the `MonthlyReportWorker` in
+[`monthly_reports.py`][monthly-reports] and [`welcome.py`][welcome] (the welcomes, from the routes
+that give someone a part); `EmailWorker` in [`mail.py`][mail].
 
 ### 3.7 Operators
 
@@ -1610,7 +1630,8 @@ code. The shared operator token used by scripts and tests is not a row; it acts 
 
 #### `operator_code`
 
-A sign-in code sent to an operator's email, or to a collection center's staff. Codes are keyed by
+A sign-in code sent to an operator's email, to a collection center's staff, or to a participant
+signing in on the web. Codes are keyed by
 the address, not by the account, so an address that belongs to nobody is limited and answered
 exactly like one that does.
 
@@ -1869,7 +1890,12 @@ stateDiagram-v2
 - `redemption_request.status`: `signing` (intent made) `→ requested` (signed) `→ pending`
   (relayed, waiting for the operator's transfer) `→ settled` or `refunded`; `requested → failed`
   when the relay fails for good ([`payments.py`][payments]).
-- `ticket_scan.status`: `read` or `failed`, written once.
+- `ticket_scan.status`: `read` or `failed`, written once by the reader; `kept` for a center's
+  photo stored unread ([ADR 0048][adr-0048]). None changes afterwards.
+- `center_purchase.status`: `draft → accepted` or `draft → rejected`, by an operator; anything
+  but a `draft` is refused ([`center_portal.py`][center-portal]).
+- `monthly_report.status`: `waiting → sent` or `waiting → failed` by the `MonthlyReportWorker`;
+  `empty` at creation when the host recovered nothing ([`monthly_reports.py`][monthly-reports]).
 - `bank_line.matched_kind`: null until an operator matches the movement, then `sale` or
   `redemption`, once.
 
@@ -1922,16 +1948,17 @@ selects live rows with `next_attempt_at <= now` (`SKIP LOCKED`), sets `next_atte
 2 minutes as a lease, increments `attempts`, commits, then runs the chain step for the row's
 status. Every step reads the chain first.
 
-Two other jobs use `SKIP LOCKED` but are not outboxes: the deposit and collection sweepers (time
-out stalled rows) and `rotate_codes` (new QR codes for online devices).
+Three other jobs use `SKIP LOCKED` but are not outboxes: the deposit and collection sweepers (time
+out stalled rows), `rotate_codes` (new QR codes for online devices) and the
+`MonthlyReportWorker` (sends `waiting` monthly reports).
 
 Workers start only when their dependencies are configured ([`main.py`][main], [`config.py`][config]):
 
 - payouts need the chain (`chain_enabled`);
 - settlements and certificate anchors need the chain and the operator key (`sales_enabled`);
 - recoveries and relayed payments need the chain and the account factory (`accounts_enabled`);
-- email, and the health alerts that go by email, need a Resend key or log-only mode
-  (`email_enabled`);
+- email, the health alerts that go by email and the monthly reports need a Resend key or
+  log-only mode (`email_enabled`);
 - push needs `push_enabled`.
 
 Until a worker runs, its rows stay `pending`.
@@ -1957,7 +1984,8 @@ Until a worker runs, its rows stay `pending`.
 | A device message is stored once | Primary key `(device_id, seq)` |
 | Containers have a positive area and depth; prices are not negative | `container_area_mm2_check`, `container_depth_mm_check`, `material_price_cop_per_kg_check` (migration `0009`), `center_price_cop_per_kg_check` |
 | A device drives at most one container | `container_device_id_key` |
-| Unique identities | Unique `resident.address`, `resident.owner_address`, `resident.email`, `operator.email`, `bag.code`, `collection_center.name` |
+| Unique identities | Unique `resident.address`, `resident.owner_address`, `resident.email`, `operator.email`, `center_user.email`, `bag.code`, `collection_center.name` |
+| A center's purchase becomes at most one sale, for a positive total | `center_purchase_sale_id_key`, `center_purchase_total_positive` |
 | Enqueueing a notification or an email is idempotent | Unique `dedupe_key` |
 | Status, state, kind, role, party and purpose values | `*_valid` CHECK constraints |
 | Positive amounts | `payout_amount_positive`, `sale_total_positive`, `sale_line_amount_positive`, `sale_line_buyer_g_positive`, `bag_grams_not_negative`, `payment_request_amount_positive`, `redemption_request_amount_positive` |
@@ -2016,10 +2044,13 @@ Until a worker runs, its rows stay `pending`.
 | [`0016`][m0016] | 2026-11-23 | `bank_statement`, `bank_line`. | [ADR 0039][adr-0039] |
 | [`0017`][m0017] | 2026-11-24 | `merchant.site_id`, `place`, `hours`, `offer`; `collection.fill_after_mm`; `collector.host_id`; both foreign keys. | [ADR 0041][adr-0041], [ADR 0042][adr-0042] |
 | [`0018`][m0018] | 2026-11-27 | `host.monthly_report`, `report_emails`, `monthly_goal_kg`; `site.monthly_goal_kg`; `email_message.attachments`; `monthly_report`. | [ADR 0046][adr-0046] |
+| [`0019`][m0019] | 2026-11-29 | `center_user`, `center_purchase` (`center_purchase_center_idx`, unique `sale_id`); `operator_code.audience` (default `operator`, CHECK `operator_code_audience_valid`) and `operator_code_lookup_idx` rebuilt on `(audience, email, created_at)`; `ticket_scan_status_valid` allows `kept`. | [ADR 0048][adr-0048] |
+| [`0020`][m0020] | 2026-11-29 | `operator_code_audience_valid` allows `resident`. | [ADR 0050][adr-0050] |
 
 In production, `0005` to `0009` went out with block 1 of v1 (2026-11-22), `0010` to `0013` with
 block 2 and `0014` to `0016` with block 3 (both 2026-11-23) ([history](history.md)). `0017`
-(block 4, M18 and M19) went out on 2026-11-26. `0018` (block 4, M20) is not in production yet. The dates in
+(block 4, M18 and M19) went out on 2026-11-26, `0018` (block 4, M20) on 2026-11-27, and `0019`
+(the center portal) and `0020` (web sign-in) on 2026-11-29. Production is at `0020`. The dates in
 the table are the `Create Date` lines of the migration files. Every migration has a downgrade.
 Downgrades drop the tables and columns their upgrade added, so the data in them is lost.
 
@@ -2043,10 +2074,10 @@ Downgrades drop the tables and columns their upgrade added, so the data in them 
 3. **Generate the migration.** Revision ids are sequential four-digit strings.
 
    ```bash
-   .venv/bin/alembic revision --autogenerate --rev-id 0019 -m "what changes"
+   .venv/bin/alembic revision --autogenerate --rev-id 0021 -m "what changes"
    ```
 
-   This writes `migrations/versions/0019_what_changes.py`.
+   This writes `migrations/versions/0021_what_changes.py`.
 
 4. **Review it by hand.** Autogenerate is a draft.
    - It does not detect CHECK constraints. Add `op.create_check_constraint(...)` and
@@ -2098,8 +2129,9 @@ Downgrades drop the tables and columns their upgrade added, so the data in them 
 2. **Code emails after sending.** The plaintext code exists in `email_message` (subject and both
    bodies) only while the row is `pending`. When the worker marks a `code_*` email `sent` or
    `failed`, it replaces the subject and empties the bodies. A code email older than 10 minutes
-   fails without being sent, and is blanked the same way. [Section 9](#9-discrepancies-found)
-   describes a case where this does not happen.
+   fails without being sent, and is blanked the same way. Every kind that starts with `code_` is
+   treated so (`is_code_kind` in [`mail.py`][mail]). [Section 9](#9-discrepancies-found-while-writing-this-and-what-happened-to-them) records a
+   case that used to escape this; it is fixed.
 3. **Private keys.** No column holds a private key or a seed phrase. The database holds only public
    material: addresses, device public keys and transaction hashes.
    - The Treasury oracle, operator and guardian keys are files on the server
@@ -2110,15 +2142,20 @@ Downgrades drop the tables and columns their upgrade added, so the data in them 
    - Participants' phone keys stay on the phone ([ADR 0006][adr-0006]).
    - Device signing keys stay on the device.
 4. **Secrets and tokens.** `jwt_secret`, `operator_token`, the Resend API key, the Expo access
-   token, the Pinata JWT, the Anthropic API key and the Sentry DSN come from environment settings.
-   JWTs are not stored. A participant's session ends when
-   `resident.owner_address` no longer matches the token's key; an operator's ends when
-   `operator.active` is false.
+   token, the Pinata JWT, the Anthropic API key, the MQTT password and the Sentry DSN come from
+   environment settings. JWTs are not stored. A participant's key session ends when
+   `resident.owner_address` no longer matches the token's key, and an email session when
+   `resident.email` changes (the token carries only a keyed fingerprint of it); an operator's
+   ends when `operator.active` is false; a center staff member's when `center_user.active` or
+   their center's `active` is false.
 
 Sensitive data that is stored on purpose, and needs care:
 
 - **Email addresses:** `resident.email`, `email_code.email` (including addresses with no account),
-  `email_message.to` (kept after sending), `operator.email` and `operator_code.email`.
+  `email_message.to` (kept after sending), `operator.email`, `operator_code.email` (including
+  addresses with no account: anyone can ask for a web sign-in code), `host.report_emails`
+  (contacts outside Zyrcle), `center_user.email`, `center_purchase.submitted_by` and
+  `ticket_scan.created_by`.
 - **Device access codes in plaintext:** `device.current_code` and `device.previous_code`. The
   server must compare them, and each lives at most 60 seconds. Public views must never return them.
   Only the demo routes in [`demo.py`][demo], mounted only in demo mode, show the live QR.
@@ -2182,6 +2219,11 @@ Found on 2026-11-22 by comparing the code with its comments, docstrings and ADRs
 [impact]: ../apps/api/src/zyrcle_api/impact.py
 [monthly-reports]: ../apps/api/src/zyrcle_api/monthly_reports.py
 [report-routes]: ../apps/api/src/zyrcle_api/report_routes.py
+[center-portal]: ../apps/api/src/zyrcle_api/center_portal.py
+[resident-login]: ../apps/api/src/zyrcle_api/resident_login.py
+[welcome]: ../apps/api/src/zyrcle_api/welcome.py
+[fill]: ../apps/api/src/zyrcle_api/fill.py
+[participant]: ../apps/api/src/zyrcle_api/participant.py
 [payments]: ../apps/api/src/zyrcle_api/payments.py
 [payment-routes]: ../apps/api/src/zyrcle_api/payment_routes.py
 [health]: ../apps/api/src/zyrcle_api/health.py
@@ -2213,6 +2255,8 @@ Found on 2026-11-22 by comparing the code with its comments, docstrings and ADRs
 [m0016]: ../apps/api/migrations/versions/0016_bank_statements.py
 [m0017]: ../apps/api/migrations/versions/0017_participant_and_collector.py
 [m0018]: ../apps/api/migrations/versions/0018_monthly_reports_and_goals.py
+[m0019]: ../apps/api/migrations/versions/0019_center_portal.py
+[m0020]: ../apps/api/migrations/versions/0020_resident_email_sign_in.py
 [adr-0002]: adr/0002-own-avalanche-l1.md
 [adr-0003]: adr/0003-advance-and-settlement.md
 [adr-0005]: adr/0005-device-link-mqtt.md
@@ -2238,3 +2282,6 @@ Found on 2026-11-22 by comparing the code with its comments, docstrings and ADRs
 [adr-0041]: adr/0041-participant-timeline-impact-and-where-to-spend.md
 [adr-0042]: adr/0042-collector-fill-alerts-and-earnings.md
 [adr-0046]: adr/0046-host-monthly-report-goals-and-rankings.md
+[adr-0048]: adr/0048-center-portal.md
+[adr-0050]: adr/0050-participants-sign-in-on-the-web-with-an-emailed-code.md
+[adr-0051]: adr/0051-everyone-finds-their-part.md

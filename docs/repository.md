@@ -17,7 +17,7 @@ zyrcle/
 │   │   ├── tests/            pytest: unit and end-to-end against Postgres, Mosquitto and anvil
 │   │   └── dev/              local tooling: dev compose, anvil setup, demo script
 │   ├── web/            Web app: landing, dashboards, resident flow, console, /multisig (React 18)
-│   │   └── src/{pages,components,console,wallet,hooks,lib,content}
+│   │   └── src/{pages,components,landing,center,console,wallet,hooks,lib,content}
 │   └── mobile/         Resident, collector and merchant app (Expo SDK 58, Expo Router)
 │       └── src/{app,features,account,notifications,wallet,lib,ui,hooks}
 ├── packages/
@@ -37,7 +37,8 @@ zyrcle/
 ├── e2e/                Playwright: every party's journey against the whole system (ADR 0031)
 │   ├── stack/          start and stop the system from the checkout, with Pinata, IPFS and
 │   │                   Anthropic stand-ins
-│   └── tests/          the journeys: a day on campus, a lost phone, the Safe
+│   └── tests/          the journeys: a day on campus, the collection center portal, the
+│                       guide, a lost phone, the Safe
 ├── docs/               This documentation (map in docs/README.md)
 └── .github/            workflows: CI, image release, uptime check; Dependabot for base images
 ```

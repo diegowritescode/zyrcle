@@ -3,13 +3,15 @@
 This document describes how Zyrcle runs in production, how it is built and released, and how to
 operate or rebuild it. It is written for the engineer who keeps it running.
 
-> Checked against commit `fd05fa7` (2026-11-23) and the decision records up to ADR 0040.
-> Production runs the images of commit `572d02dd21b45209eff744415f12a7a0251a26c6` (blocks 1 to 3,
+> Checked against commit `aacc8a8` (2026-12-01) and the decision records up to ADR 0051; what the
+> VPS runs and which keys are set come from `deploy/history.log` and the runbooks, not the code.
+> Production runs the images of commit `aacc8a877e57cb4baf2ee7cfd84b03abfc7f33d6` (blocks 1 to 3,
 > all of block 4, the locked API dependencies, nginx 1.31 and the web built on Node 26,
 > [ADR 0030](adr/0030-blocks-3-and-4.md), the new landing and brand and the web sign-in by emailed
 > code ([ADR 0049](adr/0049-new-landing-and-brand.md), [ADR 0050](adr/0050-participants-sign-in-on-the-web-with-an-emailed-code.md)),
-> and the landing's scenes told with the ring of the mark, deployed 2026-11-29 at 18:31 UTC,
-> migration 0020), with the guardian's own key.
+> the landing's scenes told with the ring of the mark, and the welcome emails by role, the guide at
+> `/guia`, a bar per person and the Android app on GitHub releases ([ADR 0051](adr/0051-everyone-finds-their-part.md)), deployed
+> 2026-12-01 at 00:03 UTC, migration 0020), with the guardian's own key.
 > Every statement comes from a file in this repository. When something is not in the repository,
 > this document says so.
 
@@ -132,7 +134,7 @@ flowchart TB
   ghcr -.->|"docker pull in deploy.sh,<br/>then run by digest"| api
   ghcr -.->|"docker pull in deploy.sh,<br/>then run by digest"| web
   uptime["GitHub Actions<br/>Uptime, every 10 min"] -->|"HTTPS checks"| traefik
-  eas["EAS Build, on Diego's Mac<br/>or on Expo's cloud"] -->|"APK or AAB"| users
+  eas["EAS Build, on Diego's Mac<br/>or on Expo's cloud"] -->|"APK, release-apk.sh"| ghrel["GitHub release<br/>android-N, zyrcle.apk"] -->|"download"| users
 ```
 
 ### Networks
@@ -171,8 +173,8 @@ flowchart TB
 - **Secrets.** `deploy/.env` exists only on the VPS. Private keys are files in
   `~/.avalanche-cli/key/` on the VPS ([ADR 0022](adr/0022-keys-secrets-and-production-changes.md)).
   The admin Safe's owners sign from Diego's wallets and a paper key (section 6.1).
-- **Deployed version.** The images of commit `572d02d`, run by digest since 2026-11-29 18:31 UTC;
-  the database is at migration 0020 (since 16:52 UTC the same day). `deploy/history.log` on the VPS records every deploy
+- **Deployed version.** The images of commit `aacc8a8`, run by digest since 2026-12-01 00:03 UTC;
+  the database is at migration 0020 (since 2026-11-29 16:52 UTC). `deploy/history.log` on the VPS records every deploy
   (section 8.3).
 - **Backups.** `deploy/backup.sh` runs from cron at 03:15 UTC into `~/backups/zyrcle`
   (runbook 9.10).
@@ -336,7 +338,7 @@ deploys. [Section 8](#8-cicd) lists every job.
   | Payouts (advances) | RPC URL, Treasury address and oracle key are all set |
   | Settlements (sales), certificate anchors | the above plus the operator key; anchors pin a copy on IPFS when `ZYRCLE_PINATA_JWT` is set |
   | Relays (signed payments), recoveries | payouts' conditions plus the AccountFactory address; both use the guardian key |
-  | Emails, health alerts | a Resend key is set, or log-only mode |
+  | Emails, health alerts, hosts' monthly reports | a Resend key is set, or log-only mode |
 
   Ticket reading is not a worker: with `ZYRCLE_ANTHROPIC_API_KEY` set, the API calls Claude when an
   operator uploads a ticket photo ([ADR 0038](adr/0038-reading-scale-tickets-with-ai.md)).
@@ -478,7 +480,7 @@ has none). Unknown variables are ignored. "Default" means the column is not set 
 | `ZYRCLE_NOTIFICATION_INTERVAL_S` | `2.0` | default | no | Push worker interval. |
 | `ZYRCLE_PUSH_RECEIPT_DELAY_S` | `900` | default | no | When to ask Expo for delivery receipts (15 min). |
 | `ZYRCLE_ACCOUNT_FACTORY_ADDRESS` | none | `${ACCOUNT_FACTORY:-}` | no | AccountFactory address. Empty turns smart accounts and recovery off ([ADR 0010](adr/0010-smart-accounts-and-recovery.md)). |
-| `ZYRCLE_GUARDIAN_KEY_FILE` | none, falls back to the oracle key | `/run/secrets/guardian.key`, from `GUARDIAN_KEY_PATH` | the file is | The AccountFactory guardian: starts and cancels recoveries, relays signed payments. `GUARDIAN_KEY_PATH` points at the oracle key until runbook 9.13 ([ADR 0040](adr/0040-keys-guardian-and-multisig.md)). |
+| `ZYRCLE_GUARDIAN_KEY_FILE` | none, falls back to the oracle key | `/run/secrets/guardian.key`, from `GUARDIAN_KEY_PATH` | the file is | The AccountFactory guardian: starts and cancels recoveries, relays signed payments. Since 2026-11-29 `GUARDIAN_KEY_PATH` points at the guardian's own key (runbook 9.13, [ADR 0040](adr/0040-keys-guardian-and-multisig.md)). |
 | `ZYRCLE_RECOVERY_INTERVAL_S` | `5.0` | default | no | Recovery worker interval. |
 | `ZYRCLE_RESEND_API_KEY` | none | `${RESEND_API_KEY:-}` | yes | Resend key. Without it, no email: no codes, no recovery, no operator sign-in. |
 | `ZYRCLE_RESEND_API_URL` | `https://api.resend.com` | default | no | Resend API base URL. |
@@ -504,7 +506,7 @@ and email. The IPFS copy needs the Pinata JWT.
 `deploy.sh` creates `deploy/.env` from [deploy/.env.example](../deploy/.env.example) the first time,
 with fresh secrets. Of the variables added to `.env.example` later, it adds only
 `ZYRCLE_API_IMAGE`, `ZYRCLE_WEB_IMAGE` and `GUARDIAN_KEY_PATH` to an existing file; add the others
-by hand. The header of `.env.example` says "Generated by bootstrap.sh"; the script is `deploy.sh`.
+by hand.
 
 | Variable | Value in `.env.example` or how it is set | Secret | Used for |
 |---|---|---|---|
@@ -570,13 +572,14 @@ Both clients bake their settings in at build time. A different deployment needs 
 | `VITE_IPFS_GATEWAY` | none | `https://gateway.pinata.cloud/ipfs/` | `ZYRCLE_IPFS_GATEWAY`, the `connect-src` of `security-headers.conf` |
 | `VITE_SENTRY_DSN` | `EXPO_PUBLIC_SENTRY_DSN` | the DSN of the project `zyrcle-web` or `zyrcle-mobile` (set 2026-11-26) | repository variable `SENTRY_DSN_WEB` for the web image; EAS variable for the app, visibility sensitive so builds on the Mac can read it ([ADR 0033](adr/0033-error-reports-and-uptime.md)) |
 | `VITE_RELEASE` | none | the commit SHA, passed by the release workflow | the image tag |
+| `VITE_CONTACT_WHATSAPP` | none | the WhatsApp number of the landing's contact button, digits with the country code; empty hides the button ([ADR 0049](adr/0049-new-landing-and-brand.md)) | repository variable `CONTACT_WHATSAPP` |
 | none | `EXPO_PUBLIC_ACCOUNT_FACTORY` | `0x0bE806Ca77340aA50AF6586CDC2FE2561668DaEA` | `ACCOUNT_FACTORY`, `infra/l1/fuji.env` |
 | none | `EXPO_PUBLIC_WEB_URL` | `https://zyrcle.deviego.xyz` | `WEB_HOST` |
 
 The web production values are `ARG` defaults in [apps/web/Dockerfile](../apps/web/Dockerfile);
 [apps/web/src/lib/config.ts](../apps/web/src/lib/config.ts) repeats them as fallbacks, except the
 API URL, which falls back to `http://127.0.0.1:8000`. The release workflow passes only
-`VITE_SENTRY_DSN` and `VITE_RELEASE`. [apps/web/.env.example](../apps/web/.env.example) holds local
+`VITE_SENTRY_DSN`, `VITE_CONTACT_WHATSAPP` and `VITE_RELEASE`. [apps/web/.env.example](../apps/web/.env.example) holds local
 values. The mobile production values are the fallbacks in
 [apps/mobile/src/lib/config.ts](../apps/mobile/src/lib/config.ts).
 
@@ -638,6 +641,7 @@ Files derived from these: `deploy/mosquitto/passwd` (hashed broker passwords) an
 |---|---|---|
 | `GITHUB_TOKEN` | Issued by GitHub Actions for each run | The release workflow uses it to push to GHCR (`packages: write`) and, on a manual run, to check that CI passed (`actions: read`). The uptime workflow uses it to open and close issues (`issues: write`). The workflows use no other repository secret. |
 | `SENTRY_DSN_WEB` | GitHub repository variable (not a secret) | The web image's Sentry DSN (project `zyrcle-web`), passed as a build argument. Set on 2026-11-26. |
+| `CONTACT_WHATSAPP` | GitHub repository variable (not a secret) | The landing's WhatsApp contact button, passed as `VITE_CONTACT_WHATSAPP`. Unset: no button ([ADR 0049](adr/0049-new-landing-and-brand.md)). |
 | Sentry account | Organization `aiteralabs` (Diego's), projects `zyrcle-api`, `zyrcle-web` and `zyrcle-mobile`, created 2026-11-25 | Its DSNs go in three places, all set on 2026-11-26: `SENTRY_DSN_API` in `deploy/.env`, `SENTRY_DSN_WEB` above, and `EXPO_PUBLIC_SENTRY_DSN` as an EAS variable with visibility sensitive, since builds on the Mac cannot read secret ones ([ADR 0033](adr/0033-error-reports-and-uptime.md)). |
 | Off-site bucket and age key | Diego's Cloudflare account, bucket `zyrcle-backups`, since 2026-11-29; the private age key in his offline inventory | A Cloudflare R2 bucket with a lifecycle rule and a lock, a token scoped to it, and an age key pair whose private half only Diego keeps, offline ([ADR 0034](adr/0034-encrypted-off-site-backups.md)). |
 | Anthropic account | none yet | An API key with a monthly spending limit ([ADR 0038](adr/0038-reading-scale-tickets-with-ai.md)). |
@@ -721,7 +725,7 @@ Foundry scripts cannot call Subnet-EVM precompiles, which is why contracts are n
 | Admin Safe (2 of 3) | `0x607c011C6921eA75C1e38223a5E5514eDbA7E43b` | Safe v1.4.1 ([ADR 0040](adr/0040-keys-guardian-and-multisig.md)), vendored in [chain/lib/safe-smart-account](../chain/lib/safe-smart-account/README.md). Holds every admin power since 2026-11-23: the four precompiles, the validator manager and its proxy admin, the Treasury and AccountFactory admin roles. Owners in section 6.1 |
 | Safe helper contracts | singleton `0x0a9c029567e8E55dD59D6d4934CA93c1814c0bfc`, proxy factory `0x6d5DE6C6a0928e622bb652e009a9FF1fb8685075`, fallback handler `0xabd43Ca3a4AF298E327C1Bf8021fda16f0d7c73e`, MultiSendCallOnly `0xe2B3F3B36B858dF247b89F762E3efba6653a603C` | deployed by `zyrcle-api safe deploy` with the Safe; `SAFE_*` in `fuji.env` |
 | Validator manager, its proxy admin | `0x0Feedc0de0000000000000000000000000000000`, `0xa0Affe1234567890aBcDEF1234567890ABCdEf34` | predeployed in genesis; owner of both is the Safe |
-| Executed Safe proposals | [infra/l1/safe/](../infra/l1/safe/README.md) | `1-proof.json` and `2-revoke.json`, the signed files of the handover, kept as the audit trail |
+| Executed Safe proposals | [infra/l1/safe/](../infra/l1/safe/README.md) | `1-proof.json` and `2-revoke.json`, the signed files of the handover, and `3-guardian.json` (the guardian's own key, 2026-11-29), kept as the audit trail |
 
 Advance limits are 5,000 COP per deposit and 20,000 COP per resident per UTC day
 ([ADR 0023](adr/0023-testnet-economics.md)).
@@ -754,7 +758,8 @@ Deployment goes through the backend's command line, so keys stay in files on the
 | `zyrcle-api safe deploy --admin-key-file F --owners A,B,C --threshold 2` | Deploys the Safe's singleton, proxy factory, fallback handler and MultiSendCallOnly, then a Safe; prints the `SAFE*` lines for `fuji.env`. |
 | `zyrcle-api safe status --safe S --admin A` | For each admin power found on the chain, whether address `A` and the Safe hold it. |
 | `zyrcle-api safe grant`, `own`, `renounce` (`--admin-key-file F --safe S`) | Handover steps 1, 3 and 5, sent from the key that held the powers (runbook 9.14). |
-| `zyrcle-api safe propose --safe S --what proof\|revoke\|guardian\|call … --out FILE` | Writes a proposal: the handover's proof and revoke steps, a new guardian (`--guardian G --multisend M`), or any one call (`--to T --data 0x… --description TEXT`). It carries the Safe's current nonce. |
+| `zyrcle-api safe propose --safe S --what proof\|revoke\|guardian\|call … --out FILE` | Writes a proposal: the handover's proof and revoke steps, a new guardian (`--guardian G --multisend M`), or any one call (`--to T --function 'f(types)' --args … --description TEXT`, or `--data 0x…`
+instead of `--function` and `--args`). It carries the Safe's current nonce. |
 | `zyrcle-api safe sign --proposal FILE --key-file F\|-` | Adds an owner's signature to the file; `-` asks for the key at a prompt without showing it. Checks the signer is an owner. |
 | `zyrcle-api safe exec --proposal FILE --key-file F` | Sends a proposal with enough signatures. `F` only pays the gas. Refuses a proposal whose hash or nonce no longer matches the Safe. |
 
@@ -781,8 +786,6 @@ has no `python3-venv` ([ADR 0020](adr/0020-single-vps-docker-compose.md)). The w
 infra/l1/scripts/zyrcle-api-docker.sh chain state
 ```
 
-`safe propose --what guardian` and `--what call` arrived in commit `fd05fa7`, after the deployed
-images; the wrapper has them once the checkout includes that commit.
 
 The backend deploys exactly what `forge build` produces: CI fails if the exported ABI and bytecode in
 `apps/api/src/zyrcle_api/contracts` differ ([ADR 0007](adr/0007-on-chain-treasury.md)).
@@ -832,8 +835,9 @@ older one. The nine jobs run in parallel:
 - It checks out the exact commit CI tested and builds with Buildx, using the GitHub Actions cache.
 - It pushes `ghcr.io/diegowritescode/zyrcle-api:<sha>` (API and simulator) and
   `ghcr.io/diegowritescode/zyrcle-web:<sha>`, labelled with the source repository. The web image
-  gets `VITE_SENTRY_DSN` from the repository variable `SENTRY_DSN_WEB` (unset: no reports) and
-  `VITE_RELEASE` set to the SHA.
+  gets `VITE_SENTRY_DSN` from the repository variable `SENTRY_DSN_WEB` (unset: no reports),
+  `VITE_CONTACT_WHATSAPP` from `CONTACT_WHATSAPP` (unset: no contact button) and `VITE_RELEASE`
+  set to the SHA.
 - Its step summary prints both images by digest and the deploy command `deploy/deploy.sh <sha>
   <sha>`, which pins those digests and records them in `deploy/history.log`.
 - Deploying is a separate, manual step. Nothing deploys automatically.
@@ -871,6 +875,7 @@ flowchart TB
   subgraph mob["Mobile, manual, not in CI"]
     localcmd["apps/mobile/scripts/build-apk.sh<br/>preview or development"] --> easlocal["eas build --local<br/>on Diego's Mac"] --> artifact["APK: development, preview<br/>app bundle: production"]
     eascmd["npx eas-cli build --profile<br/>development, preview or production"] --> easbuild["EAS cloud build<br/>@diegowritescode/zyrcle"] --> artifact
+    artifact -->|"preview APK, with Diego's approval"| rel["apps/mobile/scripts/release-apk.sh<br/>GitHub release android-N, zyrcle.apk"]
   end
 ```
 
@@ -959,8 +964,9 @@ apps/mobile/scripts/build-apk.sh            # preview; or: build-apk.sh developm
 - Variables come from the EAS environment named by the profile, but only those with visibility
   plain text or sensitive. `GOOGLE_SERVICES_JSON` is secret, so the script points it at
   `apps/mobile/google-services.json`.
-- App version numbers come from EAS (`appVersionSource: remote`). Every `preview` APK so far has
-  version code 1. The app ID is `xyz.deviego.zyrcle`.
+- App version numbers come from EAS (`appVersionSource: remote`), which raises the version code
+  on every build: 2 was the first (2026-11-27), and the first public release, `android-4`, carries
+  4. The app ID is `xyz.deviego.zyrcle`.
 - Native code is built for `armeabi-v7a` and `arm64-v8a` only. x86 emulators cannot install the
   APKs ([app.config.ts](../apps/mobile/app.config.ts)).
 - A cloud build (`npx eas-cli@latest build --profile preview --platform android`) uses the free
@@ -1037,7 +1043,7 @@ Before any of these:
    docker compose -f deploy/compose.yml --profile ops run --rm migrate alembic downgrade <revision>
    deploy/deploy.sh <previous-api-sha> <previous-web-sha>
    ```
-   Revisions are `0001` to `0016` ([apps/api/migrations/versions](../apps/api/migrations/versions));
+   Revisions are `0001` to `0020` ([apps/api/migrations/versions](../apps/api/migrations/versions));
    `history.log` names the one each deploy left. A downgrade drops the tables and columns the newer
    migrations added, with their data. The alternative is restoring the dump `deploy.sh` took just
    before the newer migration (the newest file in `~/backups/zyrcle` from that deploy's time,
@@ -1063,9 +1069,8 @@ Before any of these:
 ### 9.4 Rotate the Treasury operator or oracle key
 
 The Treasury's roles belong to its admin, the Safe, so moving one takes Safe proposals signed by
-two owners (runbook 9.14). **Gap:** no command builds the calldata of a role change or a pause;
-build it with Foundry's `cast` (inline below; where `cast` is not installed, run it on another
-machine and paste the `0x…` it prints) and pass it to `safe propose --what call`. Set
+two owners (runbook 9.14). `safe propose --what call` builds the calldata from `--function` and
+`--args`, as below. Set
 `W=infra/l1/scripts/zyrcle-api-docker.sh` and `source infra/l1/fuji.env` first, for `SAFE` and
 `TREASURY`.
 
@@ -1275,7 +1280,7 @@ Work down this list.
      be files that `DEPLOY_UID` can read.
    - A failing background job logs `periodic job <name> failed`. Names: `sweep`,
      `collection-sweep`, `codes`, `notifications`, `payouts`, `settlements`, `anchors`, `alerts`,
-     `relays`, `recoveries`, `emails`.
+     `relays`, `recoveries`, `emails`, `monthly-reports`.
 4. **Postgres.**
    ```bash
    docker compose -f deploy/compose.yml ps postgres
@@ -1362,8 +1367,8 @@ stand-in and a throwaway key).
 ### 9.11 Health and alerts
 
 `GET /v1/operator/health` (and the console's summary) reports each outbox, devices online, the
-broker, the chain's latest block and its age, the Treasury's mintable pesos and the gas of the oracle
-and operator keys. Each warning is emailed to every active admin at most once a day. Thresholds are
+broker, the chain's latest block and its age, the Treasury's mintable pesos and the gas of the
+oracle, guardian and operator keys. Each warning is emailed to every active admin at most once a day. Thresholds are
 settings (`alert_*` in [config.py](../apps/api/src/zyrcle_api/config.py)): queue stuck 30 min, any
 failed row, no block for 10 min while a transaction has waited for the chain as long, the validator
 node reporting itself unhealthy, under 100,000 COP mintable, under 1 ZYR of gas. ZyrcleChain makes
@@ -1382,9 +1387,8 @@ From outside the VPS ([ADR 0033](adr/0033-error-reports-and-uptime.md)):
 
 ### 9.12 Top up gas for the backend's keys
 
-The oracle key (advances, and as guardian it relays payments and deploys accounts) and the operator
-key (sales, settlements, certificate anchors) pay gas in ZYR, and so will a separate guardian key
-after runbook 9.13. The health report warns under 1 ZYR (runbook 9.11). Since 2026-11-29 the gas
+The oracle key (advances), the guardian key (since 2026-11-29 its own: it relays payments and
+deploys accounts) and the operator key (sales, settlements, certificate anchors) pay gas in ZYR. The health report warns under 1 ZYR (runbook 9.11). Since 2026-11-29 the gas
 float (47.62 ZYR) is in Diego's Core wallet, `0xEBf748F482367cDe60c53abBae3Bd4e130eD656F`, one of
 the Safe's owners; before, it was on the L1 admin key on the VPS
 ([ADR 0040](adr/0040-keys-guardian-and-multisig.md), amendment). To top a key up, Diego sends ZYR
@@ -1506,7 +1510,8 @@ precompiles in one MultiSendCallOnly batch), and `safe renounce` (the admin key 
 Treasury and AccountFactory roles). Checked on the public RPC afterwards: the Safe holds the eight
 powers, the L1 admin key none, and the Treasury still mints (ADR 0040, amendment). A new chain
 repeats these commands with its own admin key. On 2026-11-29 the admin key left the VPS: its gas
-float went to Diego's Core wallet (`0x264e2a6f…f6fd`) and the file was deleted, with copies in
+float went to Diego's Core wallet (`0xEBf7…656F`, transaction `0x264e2a6f…f6fd`) and the file
+was deleted, with copies in
 the offline inventory and the encrypted R2 bundles made before that day.
 
 ### 9.15 Publish the Android app
@@ -1560,7 +1565,7 @@ Each item is checked against the repository.
 
 **Chain and keys**
 
-- **Gas is a finite float.** The operator and oracle keys pay gas from the L1 admin's 100-ZYR
+- **Gas is a finite float.** The operator, oracle and guardian keys pay gas from the L1 admin's 100-ZYR
   genesis float: about 5 ZYR each on 2026-11-22 and 20 more each on 2026-11-23 (runbook 9.12),
   leaving the admin key about 48 ZYR after the handover, which went to Diego's Core wallet on
   2026-11-29. At the 2026-11-22 gas price (175 gwei) a
@@ -1573,8 +1578,7 @@ Each item is checked against the repository.
 - **Admin changes need two of three signers.** Since 2026-11-23 the Safe holds every admin power
   (runbook 9.14); an emergency pause of the Treasury also needs two signatures and a few minutes.
   Losing two of the three owner keys would lock these powers for good.
-- **Admin commands lag behind the Safe.** No command builds the calldata of a role change, a pause
-  or an allow-list edit; it is built by hand for `safe propose --what call`. `chain deploy` and
+- **Admin commands lag behind the Safe.** `chain deploy` and
   `chain accounts-deploy` cannot finish since the handover, so redeploying the Treasury or the
   factory is not scripted (runbook 9.6). No command tops up the validator, changes fees or the reward address,
   or replaces a Safe owner.
@@ -1617,9 +1621,6 @@ Each item is checked against the repository.
 
 **Documentation drift found while writing this**
 
-- `deploy/.env.example` says it is "Generated by bootstrap.sh"; the script is `deploy.sh`.
-- The header of `deploy/backup.sh` says copying the dumps elsewhere is "a separate, pending
-  decision"; ADR 0034 made it and `deploy/offsite.sh` does it.
 - `smoke-test.sh`'s own usage text and its `admin` checks assume the precompiles' admin is a key;
   since the handover, read-only mode with the Safe's address is the only one that passes
   (runbook 9.8).

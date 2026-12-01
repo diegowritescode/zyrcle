@@ -4,10 +4,10 @@ Start with the document that matches what you need. Everything here is kept curr
 (ADR 0025): a change that moves behaviour, schema, configuration or operation updates these files in
 the same commit.
 
-> Status on 2026-11-27: v1 blocks 1 and 2 (M1 to M7) and block 3 (M8 to M17) are deployed; in block
+> Status on 2026-12-01: v1 blocks 1 and 2 (M1 to M7) and block 3 (M8 to M17) are deployed; in block
 > 4, M18 (participant) and M19 (collector) are deployed (2026-11-26, commit `72a875b`), M20 (host)
 > and M21 (merchant) and M23 (the old `residence` names removed) are deployed (2026-11-27;
-> with nginx 1.31 and Node 26 since 2026-11-29), and M22 (the collection center portal, [ADR 0048](adr/0048-center-portal.md)) is deployed (2026-11-29). The new landing, brand and web sign-in by emailed code ([ADR 0049](adr/0049-new-landing-and-brand.md), [ADR 0050](adr/0050-participants-sign-in-on-the-web-with-an-emailed-code.md)) are deployed too (2026-11-29; production runs `572d02d`). Production: the web app at `https://zyrcle.deviego.xyz`, the API at
+> with nginx 1.31 and Node 26 since 2026-11-29), and M22 (the collection center portal, [ADR 0048](adr/0048-center-portal.md)) is deployed (2026-11-29). The new landing, brand and web sign-in by emailed code ([ADR 0049](adr/0049-new-landing-and-brand.md), [ADR 0050](adr/0050-participants-sign-in-on-the-web-with-an-emailed-code.md)) are deployed too (2026-11-29, migration 0020). Production: the web app at `https://zyrcle.deviego.xyz`, the API at
 > `https://zyrcle-backend.deviego.xyz`, one VPS with Docker Compose, and ZyrcleChain v2, an
 > Avalanche L1 on Fuji whose admin powers are held by a 2-of-3 Safe.
 > Welcome emails by role, the guide at `/guia`, a bar per person and the Android app on GitHub
@@ -29,7 +29,7 @@ the same commit.
 | See the admin changes the Safe has signed | [infra/l1/safe/](../infra/l1/safe/README.md) |
 | Know what is protected and how; contract analysis | [security.md](security.md) |
 | Build or replace a container's firmware | [device-protocol.md](device-protocol.md) |
-| See what comes next | [roadmap-blocks-3-4.md](roadmap-blocks-3-4.md) (block 3 deployed, block 4 planned); [roadmap-v1.md](roadmap-v1.md) (v1, deployed) |
+| See what comes next | [roadmap-blocks-3-4.md](roadmap-blocks-3-4.md) (blocks 3 and 4 deployed); [roadmap-v1.md](roadmap-v1.md) (v1, deployed) |
 
 Each part also has its own README with its modules and commands:
 [apps/api](../apps/api/README.md), [apps/web](../apps/web/README.md),

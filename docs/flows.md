@@ -10,6 +10,7 @@ limits (ADR 0035): too many in a minute get a `429` with `Retry-After`, and the 
 Spanish.
 
 - [Sign in](#sign-in)
+  - [On the web, with an emailed code](#on-the-web-with-an-emailed-code)
 - [Deposit](#deposit)
 - [Advance priced by the site's center](#advance-priced-by-the-sites-center)
 - [Booking a turn](#booking-a-turn)
@@ -49,7 +50,37 @@ sequenceDiagram
 ```
 
 Operators sign in differently: a six-digit code sent to their email, then a JWT with
-`role: operator` that lasts 8 hours (ADR 0014).
+`role: operator` that lasts 8 hours (ADR 0014). Center staff sign in the same way in the portal
+(`POST /v1/center/login/code`, `POST /v1/center/login`): a JWT with `role: center`, 8 hours,
+checked against the account and its center on every request (ADR 0048).
+
+### On the web, with an emailed code
+
+ADR 0050. MetaMask or Core sign in with `/v1/auth/nonce` and `/v1/auth/verify`, as a phone does.
+Everyone else signs in at `/entrar` with a code sent to their email.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant API
+    participant DB as Postgres
+    B->>API: POST /v1/auth/email/code {email}
+    API->>DB: code (audience resident), code_resident email in the outbox
+    B->>API: POST /v1/auth/email {email, code, message, signature}
+    alt an account already has that verified email
+        API-->>B: JWT {via: email, em: keyed fingerprint of the email}
+    else no account has it
+        API->>API: the SIWE proof from the browser's key is required (422 signature_required, code not spent)
+        API->>DB: create the account for that key, the email becomes its verified email
+        API->>DB: welcome_resident email in the outbox (ADR 0051)
+        API-->>B: JWT {via: key}, created: true
+    end
+```
+
+An email session lasts as long as a key session (24 hours). It can read, book turns and deposit;
+every other participant route answers `403 needs_phone`. It ends when the account's email
+changes. Without email on the server, `POST /v1/auth/email/code` answers `503 email_unavailable`.
 
 ## Deposit
 
@@ -368,6 +399,10 @@ sequenceDiagram
     V->>V: the copy's own leaves give the anchored root too
 ```
 
+Hosts that opted in also get one without anyone asking: in the first days of each month the
+`MonthlyReportWorker` issues the previous month's certificate and, once it is anchored, emails its
+PDF to the host's contacts (ADR 0046).
+
 ## Paying a campus merchant
 
 ADR 0029. The participant needs no gas and no deployed account; the backend cannot change what was
@@ -507,8 +542,9 @@ Who gets which: a participant when the account first gets a verified email (web 
 phone's recovery email), once ever; a collector or merchant when the role starts, by email and push;
 an operator or center staff member when added or switched on again, by email, with the link to the
 console or the portal; each address newly added to a host's monthly report, once per host. A part
-granted again the same day is welcomed once. Without a Resend key nothing is sent and `notified`
-is `[]`.
+granted again the same day is welcomed once. Without a Resend key (or log-only mode) no email is
+written; a collector or merchant whose app registered for push still gets the push
+(`notified: ["push"]`), and everyone else gets `[]`.
 
 ## Push notifications
 
@@ -516,7 +552,7 @@ ADR 0008.
 
 ```mermaid
 flowchart LR
-    E[Event in a DB transaction: payout confirmed, review, settlement, recovery, payment received, redemption] --> O[(notification outbox)]
+    E[Event in a DB transaction: payout confirmed, review and its verdict, material sold, settlement, recovery, payment received, redemption, container filling up, role granted] --> O[(notification outbox)]
     O --> W[Notification worker]
     W -->|batch of 100| X[Expo push service]
     X --> F[Firebase / APNs] --> Ph[Phone]

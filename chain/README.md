@@ -35,7 +35,7 @@ contracts (SafeL2, SafeProxyFactory, CompatibilityFallbackHandler, MultiSendCall
 | Shares | 65% residents, 15% collector, 10% host, 10% operations ([ADR 0013](../docs/adr/0013-sale-and-settlement.md)) |
 | Advance limits | 5,000 COP per deposit, 20,000 COP per resident per day |
 | Seed capital | 1,000,000 COP, **simulated** (testnet) |
-| AccountFactory | `0x0bE806Ca77340aA50AF6586CDC2FE2561668DaEA` (admin: the Safe; guardian: the oracle, on the deployer allow list, until it gets its own key) |
+| AccountFactory | `0x0bE806Ca77340aA50AF6586CDC2FE2561668DaEA` (admin: the Safe; guardian: `0xd77a2CD08c91E04A3CdFb19B6A76Fca288CA75C7`, its own key since 2026-11-29, runbook 9.13 of [infrastructure.md](../docs/infrastructure.md); the oracle, guardian before that, stays on the deployer allow list) |
 | ZyrcleAccount implementation | `0x008094fd22255b4d91846eb93042d0f05212b79f`, deployed by the factory |
 
 Every address, the Safe's helpers included, is in [infra/l1/fuji.env](../infra/l1/fuji.env). On the

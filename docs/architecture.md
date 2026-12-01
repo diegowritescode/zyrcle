@@ -3,10 +3,11 @@
 > Status: **v1 blocks 1 and 2 and block 3 deployed** (2026-11-23): hosts and sites, collection,
 > sale and settlement, the operator console, impact certificates, campus merchants, pilot readiness,
 > and the foundations of block 3 (tests in CI, pinned deploys, monitoring, backups, rate limits,
-> collection centers, ticket reading, bank statement matching, the Safe). Block 4 has started: M18
-> and M19 (each deposit's steps, personal impact, where to spend, fill alerts, collector earnings)
-> are deployed (2026-11-26); M20 to M23 are planned
-> ([roadmap](roadmap-blocks-3-4.md)). The one-day hackathon build (May 2025) is preserved at tag
+> collection centers, ticket reading, bank statement matching, the Safe). Block 4 (M18 to M23) is
+> deployed: M18 and M19 (each deposit's steps, personal impact, where to spend, fill alerts,
+> collector earnings) on 2026-11-26, M20, M21 and M23 on 2026-11-27, and M22 (the collection
+> center portal) on 2026-11-29 ([roadmap](roadmap-blocks-3-4.md)). Since 2026-12-01 each party
+> is welcomed by email and finds its part in the guide at `/guia` ([ADR 0051](adr/0051-everyone-finds-their-part.md)). The one-day hackathon build (May 2025) is preserved at tag
 > `v0-hackathon`; how the project got here is in [history.md](history.md). Sections marked
 > *planned* are not built yet. Step-by-step flows with diagrams: [flows.md](flows.md). Schema:
 > [database.md](database.md). Servers and operation: [infrastructure.md](infrastructure.md).
@@ -26,7 +27,7 @@ flowchart TB
     end
     subgraph Clients
         M[Mobile app<br/>apps/mobile]
-        W[Web app, console, multisig page<br/>apps/web]
+        W[Web app, guide, console,<br/>center portal, multisig page<br/>apps/web]
     end
     subgraph Backend[VPS]
         API[API and workers<br/>apps/api]
@@ -48,7 +49,7 @@ flowchart TB
         AN[Anthropic API<br/>scale ticket reading]
         SE[Sentry<br/>error reports]
         R2[Off-site bucket<br/>encrypted copies]
-        GH[GitHub Actions<br/>CI, release, uptime check]
+        GH[GitHub<br/>CI, release, uptime check,<br/>Android APK releases]
         CC[Collection center<br/>buyer, pays in COP]
         BK[Operator's bank]
     end
@@ -69,6 +70,8 @@ flowchart TB
     GH -.->|every 10 minutes| API & W & L1
     W -.->|reads certificate copy| IP
     Co -->|sealed bags| CC -->|COP| BK -.->|statement uploaded by the operator| W
+    CC -->|portal /center, email code| W
+    M -.->|installed from| GH
 ```
 
 Dashed arrows are reads, checks, reports, copies and standing powers, not the main path. The
@@ -116,9 +119,9 @@ received.
 
 | Path | Component | Notes |
 |---|---|---|
-| `apps/mobile` | Resident, collector and merchant app (Expo) | Scans the container's rotating QR, shows the live session, balance in COP, hourly turns, push notifications ([ADR 0008](adr/0008-push-notifications.md)). Embedded wallet: key in device secure storage, no seed phrase shown; the ZYR lives in a smart account the key controls, recoverable on a new phone through a verified email ([ADR 0010](adr/0010-smart-accounts-and-recovery.md)). Collectors empty containers into bags; participants pay merchants by scanning their QR; merchants charge and redeem ([ADR 0029](adr/0029-closed-loop-payments.md)). Sentry when its DSN is set, from the next Android build ([ADR 0033](adr/0033-error-reports-and-uptime.md)). |
-| `apps/web` | Landing, dashboards, console, center portal, multisig page | The landing at `/` tells the deposit as a 3D scroll story, with its own layout and no session ([ADR 0049](adr/0049-new-landing-and-brand.md)); participants sign in at `/entrar` with an emailed code ([ADR 0050](adr/0050-participants-sign-in-on-the-web-with-an-emailed-code.md)). The rest of the UI, in the platform's mark and type, runs on real data: hosts' and sites' dashboards, the web resident flow, impact certificates checked in the browser against the chain and the IPFS copy, and `/console` for operators signed in by email code ([ADR 0014](adr/0014-operator-accounts.md)). Console tabs: summary with the health report, review queue, incidents, collection (collectors and bag labels), sales (the centers' purchases to accept, the ticket photo, the bank statement, the settlement report), certificates, merchants and redemptions, hosts and sites, prices ("Centros de acopio" with each center's portal staff, and the general table), and operators for admins. `/multisig` lets each Safe owner sign a proposal with a browser wallet ([ADR 0040](adr/0040-keys-guardian-and-multisig.md)). `/center` is the collection centers' portal: their staff, signed in by email code, register purchases that the console accepts or returns ([ADR 0048](adr/0048-center-portal.md)). |
-| `apps/api` | Backend (FastAPI + Postgres) | Deposit sessions, device link, verification, payouts, turns, push, lost-phone recovery, collections, collection centers and their prices, ticket scans, bank statements, sales and settlement, impact certificates, merchant payments and redemptions, operator accounts, health and alerts, rate limits, error reports; one worker per outbox. One module per responsibility, the tables in the `models/` package ([ADR 0036](adr/0036-module-boundaries.md)). The CLI (`zyrcle-api`) deploys contracts, makes keys and drives the Safe. |
+| `apps/mobile` | Resident, collector and merchant app (Expo) | Scans the container's rotating QR, shows the live session, balance in COP, hourly turns, push notifications ([ADR 0008](adr/0008-push-notifications.md)). Embedded wallet: key in device secure storage, no seed phrase shown; the ZYR lives in a smart account the key controls, recoverable on a new phone through a verified email ([ADR 0010](adr/0010-smart-accounts-and-recovery.md)). Collectors empty containers into bags; participants pay merchants by scanning their QR; merchants charge and redeem ([ADR 0029](adr/0029-closed-loop-payments.md)). Sentry since the APK built 2026-11-26 ([ADR 0033](adr/0033-error-reports-and-uptime.md)). Until it is on Google Play it is installed from the latest GitHub release, `zyrcle.apk` ([ADR 0051](adr/0051-everyone-finds-their-part.md)). |
+| `apps/web` | Landing, dashboards, console, center portal, multisig page | The landing at `/` tells the deposit as a 3D scroll story, with its own layout and no session ([ADR 0049](adr/0049-new-landing-and-brand.md)); participants sign in at `/entrar` with an emailed code ([ADR 0050](adr/0050-participants-sign-in-on-the-web-with-an-emailed-code.md)). `/guia` is the guide for every party (what each one does, installing the app, verifying a certificate), and the bar shows each person their own places: Reciclar, Portal del centro, Consola ([ADR 0051](adr/0051-everyone-finds-their-part.md)); the old `/collectors` and `/marketplace` addresses redirect to its sections. The rest of the UI, in the platform's mark and type, runs on real data: hosts' and sites' dashboards, the web resident flow, impact certificates checked in the browser against the chain and the IPFS copy, and `/console` for operators signed in by email code ([ADR 0014](adr/0014-operator-accounts.md)). Console tabs: summary with the health report, review queue, incidents, collection (collectors and bag labels), sales (the centers' purchases to accept, the ticket photo, the bank statement, the settlement report), certificates, merchants and redemptions, hosts and sites, prices ("Centros de acopio" with each center's portal staff, and the general table), and operators for admins. `/multisig` lets each Safe owner sign a proposal with a browser wallet ([ADR 0040](adr/0040-keys-guardian-and-multisig.md)). `/center` is the collection centers' portal: their staff, signed in by email code, register purchases that the console accepts or returns ([ADR 0048](adr/0048-center-portal.md)). |
+| `apps/api` | Backend (FastAPI + Postgres) | Deposit sessions, device link, verification, payouts, turns, push, lost-phone recovery, collections, collection centers and their prices, ticket scans, bank statements, sales and settlement, impact certificates, merchant payments and redemptions, operator accounts, the center portal's accounts and purchases, participants' web sign-in by emailed code, hosts' monthly reports, welcome messages when someone gets a part (`welcome.py`, [ADR 0051](adr/0051-everyone-finds-their-part.md)), health and alerts, rate limits, error reports; one worker per outbox. One module per responsibility, the tables in the `models/` package ([ADR 0036](adr/0036-module-boundaries.md)). The CLI (`zyrcle-api`) deploys contracts, makes keys and drives the Safe. |
 | `device/simulator`, `packages/protocol` | Device protocol + simulator | Signed MQTT protocol ([spec](device-protocol.md)); the simulator speaks it exactly as firmware will. |
 | `chain/` | Contracts | Treasury v3: mints ZYR only against recorded pesos; advances, settlements, collector and host parts, redemptions ([ADR 0007](adr/0007-on-chain-treasury.md), [ADR 0013](adr/0013-sale-and-settlement.md), [ADR 0029](adr/0029-closed-loop-payments.md)). AccountFactory and ZyrcleAccount: smart accounts with guardian recovery and signed calls ([ADR 0010](adr/0010-smart-accounts-and-recovery.md)). Safe v1.4.1, vendored unchanged in `chain/lib/safe-smart-account` ([ADR 0040](adr/0040-keys-guardian-and-multisig.md)). |
 | `infra/l1` | ZyrcleChain v2 (live on Fuji) | Subnet-EVM L1 on Fuji, native coin ZYR, validator on the operator's VPS. `fuji.env` holds every address; `safe/` keeps each executed Safe proposal. |
@@ -189,8 +192,8 @@ Collection ([ADR 0012](adr/0012-collection-and-bags.md)), the sale with its sett
      operator corrects and records the sale (built; off without an Anthropic key, when the ticket
      is typed by hand). The photo, the reading, the model and who sent it are kept (`ticket_scan`);
   1. collection-center staff send the photo over WhatsApp (*planned*);
-  2. the collection center's own portal (M22, *planned*) or a smart scale at the center using the
-     same device protocol.
+  2. the collection center's own portal (built, [ADR 0048](adr/0048-center-portal.md)); later, a
+     smart scale at the center using the same device protocol (*planned*).
 - A sale is **confirmed** only when the COP payment shows up in the operator's bank account. The
   operator uploads the bank's statement (CSV or Excel); the API proposes which credit pays which
   sale, and which debit pays which redemption, and the operator confirms each with one click. The
@@ -249,10 +252,10 @@ A breach opens an incident for the operator. Nothing is settled from a bag with 
 |---|---|---|
 | Oracle | VPS key file | Treasury `ORACLE_ROLE`: advances (capped by the contract), residents' settlements, collector and host parts |
 | Operator | VPS key file | Treasury `OPERATOR_ROLE`: recording seed capital and sales, the advance limits, settling or refunding redemptions. It also sends the certificate anchors |
-| Guardian | VPS key file (`GUARDIAN_KEY_PATH`) | The AccountFactory's guardian: starts and cancels recoveries (48-hour wait), relays payments the phone signed, deploys accounts. It is still the oracle key until runbook 9.13 gives it its own |
+| Guardian | VPS key file (`GUARDIAN_KEY_PATH`) | The AccountFactory's guardian: starts and cancels recoveries (48-hour wait), relays payments the phone signed, deploys accounts. Its own key (`zyrcle-guardian.pk`) since 2026-11-29 (runbook 9.13); before, the oracle key |
 | Safe, 2 of 3 | ZyrcleChain contract | Every admin power since 2026-11-23: the admin of the NativeMinter, ContractDeployerAllowList, FeeManager and RewardManager precompiles, the owner of the validator manager and of its proxy admin, and `DEFAULT_ADMIN_ROLE` of the Treasury and the AccountFactory. Each change is a proposal signed by two owners ([flow](flows.md#signing-a-safe-proposal)); executed proposals are kept in `infra/l1/safe/` |
 | L1 admin | Diego's offline inventory (off the VPS since 2026-11-29) | No power since the handover, and no gas float since 2026-11-29: the float went to Diego's Core wallet, which tops up the backend's keys (runbook 9.12, ADR 0040 amendment) |
-| P-Chain key | Key file (`zyrcle-pchain.pk`) | Signs P-Chain transactions, such as topping up the validator's balance. Not an EVM account, so it stays out of the Safe; ADR 0040 keeps it offline |
+| P-Chain key | VPS key file (`~/.avalanche-cli/key/zyrcle-pchain.pk`) | Signs P-Chain transactions, such as topping up the validator's balance. Not an EVM account, so it stays out of the Safe; moving it offline between top-ups is still pending (ADR 0040 amendment) |
 
 ## 10. Operations
 
@@ -299,12 +302,12 @@ Each one is off without its key, and the rest of the system works without it.
 | Service | Used for | Setting | In production |
 |---|---|---|---|
 | Expo push service, FCM | Push notifications ([ADR 0008](adr/0008-push-notifications.md)) | `ZYRCLE_PUSH_ENABLED` | on |
-| Resend | Emailed codes, recovery notices, admin alerts ([ADR 0010](adr/0010-smart-accounts-and-recovery.md)) | `RESEND_API_KEY` | on |
+| Resend | Sign-in and recovery codes, recovery notices, admin alerts ([ADR 0010](adr/0010-smart-accounts-and-recovery.md)), hosts' monthly certificates ([ADR 0046](adr/0046-host-monthly-report-goals-and-rankings.md)) and welcome emails by role ([ADR 0051](adr/0051-everyone-finds-their-part.md)) | `RESEND_API_KEY` | on |
 | Pinata, IPFS | The permanent public copy of each impact certificate ([ADR 0027](adr/0027-impact-certificates.md), amendment) | `PINATA_JWT` | on |
 | Anthropic API | Reading scale tickets from a photo ([ADR 0038](adr/0038-reading-scale-tickets-with-ai.md)) | `ANTHROPIC_API_KEY` | off until the key is placed |
-| Sentry | Error reports ([ADR 0033](adr/0033-error-reports-and-uptime.md)) | `SENTRY_DSN_API`, `SENTRY_DSN_WEB`, `EXPO_PUBLIC_SENTRY_DSN` | off until the DSNs are set |
-| Cloudflare R2 | Encrypted off-site backups ([ADR 0034](adr/0034-encrypted-off-site-backups.md)) | `OFFSITE_*` in `deploy/.env` | off until the bucket and the age key exist |
-| GitHub Actions | CI, image release, the uptime check | `.github/workflows/` | on |
+| Sentry | Error reports ([ADR 0033](adr/0033-error-reports-and-uptime.md)) | `SENTRY_DSN_API`, `SENTRY_DSN_WEB`, `EXPO_PUBLIC_SENTRY_DSN` | on (API and web since 2026-11-26; the app from the APK built that day) |
+| Cloudflare R2 | Encrypted off-site backups ([ADR 0034](adr/0034-encrypted-off-site-backups.md)) | `OFFSITE_*` in `deploy/.env` | on since 2026-11-29 |
+| GitHub | CI, image release, the uptime check (Actions); the Android APK as the latest release, `zyrcle.apk` ([ADR 0051](adr/0051-everyone-finds-their-part.md)) | `.github/workflows/`, `ZYRCLE_ANDROID_APK_URL` | on |
 
 ## 13. What is simulated
 

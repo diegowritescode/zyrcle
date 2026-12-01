@@ -43,7 +43,7 @@ code format. If a number in the code changes how money, weight or trust is handl
 | [0015](0015-android-builds.md) | Android builds: EAS, Firebase push, ARM only | accepted 2026-11-23 | Claude proposed; Diego set up the Expo and Firebase accounts and confirmed it |
 | [0016](0016-rebuild-not-patch.md) | Rebuild the hackathon project instead of patching it | accepted 2026-11-21, recorded later | Diego set the goal; Claude proposed the approach |
 | [0017](0017-proprietary-license.md) | Proprietary license, all rights reserved | accepted 2026-11-22, recorded later | Diego |
-| [0018](0018-keep-the-hackathon-design.md) | Keep the hackathon design; Spanish copy without invented numbers | accepted 2026-11-22, recorded later | Diego (design); Claude (copy rules) |
+| [0018](0018-keep-the-hackathon-design.md) | Keep the hackathon design; Spanish copy without invented numbers | accepted 2026-11-22, recorded later; first point superseded by 0049 | Diego (design); Claude (copy rules) |
 | [0019](0019-remove-legacy-code.md) | Remove legacy code, keep it at tag v0-hackathon | accepted 2026-11-22, recorded later | Claude proposed; Diego approved |
 | [0020](0020-single-vps-docker-compose.md) | One VPS with Docker Compose; images by full commit SHA | accepted 2026-11-22, recorded later | Claude proposed; Diego provided the VPS and domain |
 | [0021](0021-l1-operations.md) | Operate the L1 with platform-cli; one validator, fee topped up by hand | accepted 2026-11-21, recorded later | Claude |
@@ -59,7 +59,7 @@ code format. If a number in the code changes how money, weight or trust is handl
 | [0031](0031-testing-and-the-pre-production-check.md) | Every party's journey tested in CI; coverage floors that only go up | accepted 2026-11-23 | Claude (block 3, M8); Diego confirmed it |
 | [0032](0032-deploys-pinned-recorded-and-backed-up.md) | Deploys pinned by digest, recorded, backed up before migrating; base images pinned | accepted 2026-11-23, amended 2026-11-28 | Claude (block 3, M9); Diego confirmed it |
 | [0033](0033-error-reports-and-uptime.md) | Error reports to Sentry without personal data; uptime check from outside | accepted 2026-11-23 | Claude (block 3, M10); Diego confirmed it |
-| [0034](0034-encrypted-off-site-backups.md) | Encrypted copies off the VPS: database, validator identity, keys | accepted 2026-11-23 | Claude (block 3, M11); Diego confirmed it; needs his bucket and age key |
+| [0034](0034-encrypted-off-site-backups.md) | Encrypted copies off the VPS: database, validator identity, keys | accepted 2026-11-23 | Claude (block 3, M11); Diego confirmed it and set up the bucket and the age key on 2026-11-29 |
 | [0035](0035-rate-limits.md) | Rate limits on the whole API, per account, per address only for codes and sign-in | accepted 2026-11-23 | Claude (block 3, M12); Diego confirmed it |
 | [0036](0036-module-boundaries.md) | Split modules by responsibility, not by line count | accepted 2026-11-23 | Claude (block 3, M13); Diego confirmed it |
 | [0037](0037-prices-per-collection-center.md) | A reference price per collection center; suggestions from its recent sales | accepted 2026-11-23 | Claude (block 3, M14), after Diego's point on prices per center; Diego confirmed it |
