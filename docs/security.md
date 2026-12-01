@@ -10,11 +10,11 @@ production are [ADR 0022](adr/0022-keys-secrets-and-production-changes.md).
 |---|---|---|
 | Minting ZYR | Money out of nothing | The Treasury mints only while ZYR in circulation (minted minus retired) stays within `backing` (ADR 0007, 0029); only seed capital and bank-confirmed sales raise it, and paid redemptions lower it (ADR 0013, 0029); invariant tests |
 | Payments | Moving a participant's ZYR | Only an EIP-712 `Execute` signed by the account's own key moves it; the account checks the signature and its nonce; the backend only relays (ADR 0029) |
-| A participant's account | Their balance | Smart account controlled by a key in the phone's secure storage; recovery needs the verified email and waits 48 hours with warnings to the owner (ADR 0010) |
+| A participant's account | Their balance | Smart account controlled by a key in the phone's secure storage, or, for an account created on the web, in that browser's `localStorage` (ADR 0050), where the CSP allows only same-origin scripts; recovery needs the verified email and waits 48 hours with warnings to the owner (ADR 0010) |
 | Weights | Payment for material never delivered | Signed, sequenced device messages (protocol); verification score; container, collection and bag mass balances that open incidents (ADR 0012, 0013) |
 | A certificate | Claiming impact twice or inventing it | Only sold material, one claim per gram, root anchored on chain and verifiable by anyone; with Pinata on, a permanent copy on IPFS whose CID is on chain too, so it can be checked without Zyrcle (ADR 0027 and its amendment) |
-| Operator powers | Approving deposits, recording sales | Named operator accounts with email codes, sessions checked on every request, every action signed (ADR 0014) |
-| A participant's web session | Seeing someone's balance and history, spending their ZYR | Signing in on the web takes an emailed code; a session opened that way can look and deposit but is refused (`403 needs_phone`) on every route that moves money or changes the account, which still need the account's key, and it ends when the account's email changes (ADR 0050) |
+| Operator powers | Approving deposits, recording sales | Named operator accounts with email codes, sessions checked on every request, every action signed (ADR 0014); a shared machine token (`ZYRCLE_OPERATOR_TOKEN`) acts as an admin named `token` for scripts and the first admin |
+| A participant's web session | Seeing someone's balance and history, spending their ZYR | Signing in on the web takes an emailed code (or the participant's own MetaMask or Core, which hold the key and sign in as a phone does); a session opened with a code can look and deposit but is refused (`403 needs_phone`) on every route that moves money or changes the account, which still need the account's key, and it ends when the account's email changes (ADR 0050) |
 | A collection center's portal | Registering a purchase for bags it did not buy, seeing other centers' data | Named staff accounts with email codes in their own audience, sessions checked on every request; a purchase is only a draft until an operator accepts it, only bags of the sites that sell to that center are offered, and Zyrcle's weight is never shown, so the center's scale stays an independent check (ADR 0048) |
 | ZyrcleChain's admin powers | Minting outside the backing rule, changing fees, deployers, validators, contract roles and the guardian | A 2-of-3 Safe holds all eight since 2026-11-23; its owners are Diego's Core wallet, his phone's MetaMask and a paper key; each proposal carries a plain description and the Safe's hash, and the signing page, the command line and the Safe itself check every signature (ADR 0040) |
 | The backend's keys (oracle, operator, guardian) | Paying advances, recording fake sales, starting recoveries | Least power each: advances capped per deposit and per resident per day, sales tied to evidence and the bank match, recoveries wait 48 hours; the Safe can pause the Treasury, revoke a role or replace the guardian; the health report watches their gas (ADR 0007, 0010, 0013, 0040) |
@@ -54,8 +54,14 @@ cd chain && ../.slither/bin/slither . --filter-paths "test|lib|dependencies" --e
 - The recovery guardian has its own key since 2026-11-29 (runbook 9.13 of
   [infrastructure.md](infrastructure.md), ADR 0028, 0040): a leaked oracle key can no longer start
   recoveries, and a leaked guardian key cannot pay advances.
-- The oracle and operator keys are hot: files on the VPS, mounted into the API. Whoever controls the
-  server can use them within the limits above.
+- The oracle, operator and guardian keys are hot: files on the VPS, mounted into the API. Whoever
+  controls the server can use them within the limits above.
+- The shared operator token (`ZYRCLE_OPERATOR_TOKEN`) acts as an admin on every operator route,
+  for scripts and the first admin; leaking it is as serious as an admin's mailbox (ADR 0014,
+  runbook 9.5 of [infrastructure.md](infrastructure.md)).
+- A browser that signed up on the web holds its account's key in `localStorage`
+  (`zyrcle:embedded-key`): anyone who runs script on the origin or reads that browser's storage
+  controls the account (ADR 0050).
 - The L1 admin key, which held every admin power until the handover, left the VPS on 2026-11-29
   (ADR 0040, amendment). Its gas float is in Diego's Core wallet; the hot keys are topped up from
   there.
@@ -69,7 +75,7 @@ cd chain && ../.slither/bin/slither . --filter-paths "test|lib|dependencies" --e
   had both a bundle and the private age key would hold the backend's keys, not the Safe's owners.
 - Ticket photos go to Anthropic to be read, once its key is set (ADR 0038). They show a collection
   center's ticket, not participants; the photo, the reading and who accepted it stay in the database.
-- Error reports go to Sentry, a third party, once its DSNs are set. They are scrubbed before they
+- Error reports go to Sentry, a third party, since 2026-11-26. They are scrubbed before they
   leave (emails, long hex strings, tokens, request bodies, cookies, headers, the user), but stack
   traces and account addresses remain (ADR 0033).
 - The certificate page trusts the IPFS gateway to return the bytes of the CID read from the chain;

@@ -4,7 +4,8 @@
 > Since that day the 2-of-3 Safe `0x607c011C6921eA75C1e38223a5E5514eDbA7E43b` holds all eight admin
 > powers of ZyrcleChain and the L1 admin key holds none. Block 4 (M18 to M23) started on
 > 2026-11-24: M18 and M19 were built with migration `0017` and deployed on 2026-11-26; M20 and M21
-> were built and deployed on 2026-11-27 (migration `0018`), and M23 the same day; M22 is planned. v1 blocks 1 and 2 are deployed ([roadmap-v1.md](roadmap-v1.md)). Scope and order:
+> were built and deployed on 2026-11-27 (migration `0018`), and M23 the same day; M22 was built and
+> deployed on 2026-11-29 (migration `0019`). v1 blocks 1 and 2 are deployed ([roadmap-v1.md](roadmap-v1.md)). Scope and order:
 > [ADR 0030](adr/0030-blocks-3-and-4.md). What each milestone built is under **Built**; what
 > still waits for Diego is in [the last section of block 3](#what-block-3-still-waits-for).
 
@@ -120,7 +121,8 @@ M17 Keys: own guardian key, admin powers behind a multisig
   daily after the dump and weekly (or with `--keys`) for the key bundle, which also carries
   `deploy/.env`. The script never deletes remote copies: the bucket's lifecycle rule and lock do.
   `deploy/offsite-selftest.sh` proves encrypt, upload, download and restore in CI against an S3
-  stand-in. The real copy, and the restore drill, wait for the bucket and the key.
+  stand-in. The real copy and the restore drill waited for the bucket and the key, set up on
+  2026-11-29.
 
 ### M12. Rate limits on the whole API
 - **What:** limits per IP and per account, by route class: sign-in and codes strict, writes medium,
@@ -212,8 +214,8 @@ M17 Keys: own guardian key, admin powers behind a multisig
   offline backup) and approval of each transaction on Fuji.
 - **Done when:** no single key on the server can mint, change roles or touch the validators.
 - **Built** ([ADR 0040](adr/0040-keys-guardian-and-multisig.md), `e328ac4`, `48fd1d1`,
-  `fd05fa7`): `zyrcle-api keys new` and a `guardian.key` the API mounts, which points at the oracle
-  key until runbook 9.13 moves the factory's guardian to its own key. Safe v1.4.1 vendored unchanged
+  `fd05fa7`): `zyrcle-api keys new` and a `guardian.key` the API mounts, which pointed at the oracle
+  key until runbook 9.13 gave the factory's guardian its own key on 2026-11-29. Safe v1.4.1 vendored unchanged
   and deployed on ZyrcleChain; proposals made with `zyrcle-api safe propose` travel as JSON files
   and are signed on the web app's `/multisig` page with a wallet, or on the command line with a key
   file or a typed paper key. Eight powers, not seven: the validator manager's proxy admin counts
@@ -335,7 +337,7 @@ guardian got its own key the same day through a Safe proposal (M17, runbook 9.13
   removed and answer 404; containers, bookings, slots and the site dashboard no longer send
   `residence_id`, `residence_name` or `residence`. No migration: the table was renamed in `0005`.
   The web keeps the page address `/residence`, which takes a visitor to `/sites`. The journey
-  walks M20 and M21 too; M22 extends it when it is built.
+  walks M20 and M21 too; M22 extends it (`portal.spec.ts`).
 
 ## What stays out
 
