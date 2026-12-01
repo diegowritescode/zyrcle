@@ -1,6 +1,6 @@
 # ADR 0052: Asking for a part: requests, a first screen, bank accounts kept encrypted, institutions paid in pesos, and paying part in ZYR
 
-- Status: proposed (2026-11-30)
+- Status: accepted (2026-11-30)
 - Decided by: Diego read the guide of [ADR 0051](0051-everyone-finds-their-part.md) and found it
   told each party what happens after Zyrcle gives them a part, never how to ask for one or what to
   have first: "en ningún rol especificas, primero descarga la app"; "¿tenemos un mecanismo para que
@@ -14,7 +14,8 @@
   the bank account is asked for and "guardarlo muy bien y cifrado", that institutions are paid in
   pesos by default with their campus store's account as an option ("A con B opcional"), and that
   paying part of a purchase in ZYR and the rest in pesos goes in this block ("híbrido en este
-  bloque"). Claude designed the rules below.
+  bloque"). Claude designed the rules below. Diego confirmed them on 2026-11-30: "ok, confirmo el
+  adr, continuemos, con todo eso".
 
 ## Context
 - Becoming a collector or a merchant took a conversation outside Zyrcle. The person had to install
