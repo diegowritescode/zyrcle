@@ -3,7 +3,7 @@
 This document describes how Zyrcle runs in production, how it is built and released, and how to
 operate or rebuild it. It is written for the engineer who keeps it running.
 
-> Checked against commit `aacc8a8` (2026-12-01) and the decision records up to ADR 0051; what the
+> Checked against commit `88cda50` (2026-12-01) and the decision records up to ADR 0052; what the
 > VPS runs and which keys are set come from `deploy/history.log` and the runbooks, not the code.
 > Production runs the images of commit `88cda50da06e69717622a16fc574589f13ed5576` (blocks 1 to 3,
 > all of block 4, the locked API dependencies, nginx 1.31 and the web built on Node 26,
@@ -1050,7 +1050,7 @@ Before any of these:
    docker compose -f deploy/compose.yml --profile ops run --rm migrate alembic downgrade <revision>
    deploy/deploy.sh <previous-api-sha> <previous-web-sha>
    ```
-   Revisions are `0001` to `0020` ([apps/api/migrations/versions](../apps/api/migrations/versions));
+   Revisions are `0001` to `0021` ([apps/api/migrations/versions](../apps/api/migrations/versions));
    `history.log` names the one each deploy left. A downgrade drops the tables and columns the newer
    migrations added, with their data. The alternative is restoring the dump `deploy.sh` took just
    before the newer migration (the newest file in `~/backups/zyrcle` from that deploy's time,
