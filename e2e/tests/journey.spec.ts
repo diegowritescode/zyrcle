@@ -27,8 +27,13 @@ test.beforeAll(async ({ browser }) => {
   expect(r.status).toBe(201);
 });
 
+// Today in Zyrcle's time zone (ZYRCLE_TIMEZONE), not the runner's. CI runs in UTC: from 19:00 to
+// midnight in Bogotá it is already the next day in UTC, so a certificate asked for "this month" on
+// the first of a month in UTC found no sales (2026-12-01, 03:37 UTC).
+const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
+
 const todayDMY = () => {
-  const [y, m, d] = new Date().toLocaleDateString("en-CA").split("-");
+  const [y, m, d] = today().split("-");
   return `${d}/${m}/${y}`;
 };
 
@@ -174,7 +179,7 @@ test("a sale confirmed against the bank settles the participants, the collector 
       readable: true,
       center_name: "Centro de acopio La 80",
       ticket_ref: "T-0001",
-      date: new Date().toLocaleDateString("en-CA"),
+      date: today(),
       lines: [{ material: "pet", label: "PET botella", kg, cop_per_kg: Math.round(20_000 / kg), amount_cop: 20_000 }],
       total_cop: 20_000,
       notes: "",
@@ -258,7 +263,7 @@ test("an impact certificate is anchored with its IPFS copy and anyone can verify
   await desk.getByRole("tab", { name: "Certificados" }).click();
   await desk.getByRole("combobox").first().click();
   await desk.getByRole("option", { name: "Universidad Demo Zyrcle" }).click();
-  await desk.getByLabel("Mes").fill(new Date().toLocaleDateString("en-CA").slice(0, 7));
+  await desk.getByLabel("Mes").fill(today().slice(0, 7));
   await desk.getByRole("button", { name: "Ver qué entra" }).click();
   await desk.getByRole("button", { name: "Emitir certificado" }).click();
   await expect(desk.getByText("Anclado").first()).toBeVisible({ timeout: 60_000 });

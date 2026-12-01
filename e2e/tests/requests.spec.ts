@@ -42,11 +42,15 @@ async function signInToConsole() {
   await desk.getByRole("button", { name: "Enviarme un código" }).click();
   await desk.getByRole("textbox", { name: "Código" }).fill(await emailCode(adminEmail));
   await desk.getByRole("button", { name: "Entrar" }).click();
+  await expect(desk.getByRole("tab", { name: /Solicitudes/ })).toBeVisible();
 }
 
 async function approve(who: string) {
+  // As the operator opening the console after the email: the list loads fresh, without waiting for
+  // its 30-second refresh.
+  await desk.goto(`${WEB}/console`, { waitUntil: "networkidle" });
   await desk.getByRole("tab", { name: /Solicitudes/ }).click();
-  const card = desk.locator("div.rounded-xl", { hasText: who }).first();
+  const card = desk.getByRole("article", { name: new RegExp(`: ${who}$`) });
   await card.getByRole("button", { name: "Aprobar" }).click();
   const dialog = desk.getByRole("dialog");
   await dialog.getByRole("button", { name: "Aprobar" }).click();

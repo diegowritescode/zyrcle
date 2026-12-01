@@ -34,7 +34,7 @@ function ConsoleBody() {
     const { token, api, signOut } = useConsole();
     const me = useQuery({ queryKey: ["op", "me", token], queryFn: api.me, enabled: token !== null, retry: false });
     // Requests waiting for a decision (docs/adr/0052), on the tab itself.
-    const pending = useQuery({ queryKey: ["op", "requests", "pending-count"], queryFn: api.requestsPending, enabled: token !== null, refetchInterval: 30_000 });
+    const pending = useQuery({ queryKey: ["op", "requests", "pending-count"], queryFn: api.requestsPending, enabled: token !== null, refetchInterval: 30_000, refetchOnWindowFocus: true });
     const waiting = pending.data?.pending ?? 0;
 
     return (

@@ -36,7 +36,9 @@ const titleOf = (r: OperatorRequest) => (r.kind === "merchant" ? r.details.store
  * of docs/adr/0051; rejecting sends the reason. */
 export function Requests() {
     const { api } = useConsole();
-    const list = useQuery({ queryKey: ["op", "requests", "list"], queryFn: () => api.requests(), refetchInterval: 30_000 });
+    // Every 30 s, and as soon as the operator comes back to the console (from the email that says
+    // requests are waiting, for example).
+    const list = useQuery({ queryKey: ["op", "requests", "list"], queryFn: () => api.requests(), refetchInterval: 30_000, refetchOnWindowFocus: true });
     const hosts = useQuery({ queryKey: ["op", "hosts"], queryFn: api.hosts });
     const sites = useQuery({ queryKey: ["op", "sites"], queryFn: api.sites });
     const pending = list.data?.filter((r) => r.status === "pending") ?? [];
@@ -130,7 +132,7 @@ function RequestCard({ r, hosts, sites }: { r: OperatorRequest; hosts: HostRow[]
     if (r.account) add("Cuenta en Zyrcle", <span className="font-mono text-xs break-all">{r.account.address}</span>);
 
     return (
-        <div className="rounded-xl border border-gray-100 p-4 space-y-3">
+        <article aria-label={`${KIND_LABEL[r.kind]}: ${titleOf(r)}`} className="rounded-xl border border-gray-100 p-4 space-y-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2 min-w-0">
                     <Badge variant="outline">{KIND_LABEL[r.kind]}</Badge>
@@ -165,7 +167,7 @@ function RequestCard({ r, hosts, sites }: { r: OperatorRequest; hosts: HostRow[]
             )}
             {dialog === "approve" && <ApproveDialog r={r} hosts={hosts} sites={sites} onClose={() => setDialog(null)} />}
             {dialog === "reject" && <RejectDialog r={r} onClose={() => setDialog(null)} />}
-        </div>
+        </article>
     );
 }
 
