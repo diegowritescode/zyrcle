@@ -31,6 +31,7 @@ class Host(Base):
         CheckConstraint(
             "kind IN (" + ", ".join(f"'{k}'" for k in HOST_KINDS) + ")", name="host_kind_valid"
         ),
+        CheckConstraint("payout_mode IN ('transfer', 'account')", name="host_payout_mode_valid"),
     )
     id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(200))
@@ -46,6 +47,11 @@ class Host(Base):
     )
     # Kilograms the host means to recover each month, across its sites (docs/adr/0046).
     monthly_goal_kg: Mapped[int | None] = mapped_column(Integer)
+    # How it receives its share (docs/adr/0052): `transfer`, in pesos to its bank account, through
+    # the custody key; or `account`, in ZYR at `payout_address` (its campus store's, for example).
+    payout_mode: Mapped[str] = mapped_column(
+        String(16), default="transfer", server_default=text("'transfer'")
+    )
 
 
 class Site(Base):

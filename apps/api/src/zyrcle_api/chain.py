@@ -97,6 +97,11 @@ def redemption_ref(request_id: uuid.UUID) -> bytes:
     return keccak(b"zyrcle-redemption:" + request_id.bytes)
 
 
+def host_payout_ref(payout_id: uuid.UUID) -> bytes:
+    """The Treasury's bytes32 reference for an institution's payout in pesos (docs/adr/0052)."""
+    return keccak(b"zyrcle-host-payout:" + payout_id.bytes)
+
+
 def load_account(key_hex: str) -> LocalAccount:
     key = key_hex.strip()
     return Account.from_key(key if key.startswith("0x") else "0x" + key)
@@ -506,6 +511,14 @@ class Chain:
         merchant, amount, status = await self.treasury.functions.redemptions(ref).call()
         return merchant.lower(), amount, status
 
+    async def redeem(self, sender: LocalAccount, ref: bytes, wei: int) -> str:
+        """Hand ZYR to the Treasury to be paid in pesos, from a key the backend holds: the custody
+        key paying an institution its share (docs/adr/0052). Merchants redeem from their own
+        account, through a signed Execute (docs/adr/0029)."""
+        assert self.treasury is not None
+        receipt = await self._send(sender, self.treasury.functions.redeem(ref), value=wei)
+        return receipt["transactionHash"].to_0x_hex()
+
     async def settle_redemption(self, operator: LocalAccount, ref: bytes, bank_ref: bytes) -> str:
         assert self.treasury is not None
         receipt = await self._send(
@@ -543,16 +556,17 @@ class Chain:
 
     # ------------------------------------------------------------------ plumbing
 
-    async def _send(self, account: LocalAccount, call) -> Any:
+    async def _send(self, account: LocalAccount, call, value: int = 0) -> Any:
         """Estimate (surfacing contract errors by name), sign, send and wait for the receipt."""
+        params: dict[str, Any] = {
+            "from": account.address,
+            "nonce": await self.w3.eth.get_transaction_count(account.address, "pending"),
+            "chainId": await self.w3.eth.chain_id,
+        }
+        if value:
+            params["value"] = value
         try:
-            tx = await call.build_transaction(
-                {
-                    "from": account.address,
-                    "nonce": await self.w3.eth.get_transaction_count(account.address, "pending"),
-                    "chainId": await self.w3.eth.chain_id,
-                }
-            )
+            tx = await call.build_transaction(params)
         except ContractCustomError as e:
             raise TxFailed(self._error_name(e), str(e.data)) from None
         except ContractLogicError as e:

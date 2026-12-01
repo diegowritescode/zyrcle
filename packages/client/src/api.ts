@@ -132,7 +132,12 @@ export interface Payment {
   id: string;
   qr: string;
   merchant: string;
+  /** What is (or was) paid in ZYR. */
   amount_cop: number;
+  /** The charge's price. Larger than `amount_cop` when the payer paid only part in ZYR (docs/adr/0052). */
+  total_cop: number;
+  /** What the payer pays the merchant outside Zyrcle, in cash or Nequi: `total_cop - amount_cop`. */
+  rest_cop: number;
   concept: string;
   status: "open" | "paying" | "paid" | "failed" | "expired";
   tx_hash: string | null;
@@ -152,6 +157,76 @@ export interface Redemption {
   last_error: string | null;
   created_at: string;
   updated_at: string;
+}
+
+/** A request for a part (docs/adr/0052), as the person who asked sees it. */
+export interface RoleRequest {
+  id: string;
+  kind: "collector" | "merchant" | "host" | "center";
+  status: "pending" | "approved" | "rejected";
+  /** Why it was rejected. */
+  note: string | null;
+  created_at: string;
+  reviewed_at: string | null;
+}
+
+/** What the request forms need (docs/adr/0052). */
+export interface RequestOptions {
+  /** Whether the server takes bank accounts: without its key, the forms do not ask. */
+  bank: boolean;
+  hosts: { id: string; name: string; sites: { id: string; name: string }[] }[];
+}
+
+/** A bank account as a person types it. The number and the holder's ID are stored encrypted. */
+export interface BankAccountIn {
+  bank: string;
+  account_type: "ahorros" | "corriente";
+  number: string;
+  holder_name: string;
+  holder_id_type: "CC" | "CE" | "NIT" | "PP";
+  holder_id: string;
+}
+
+/** Which account it is, never the number. */
+export interface BankAccountView {
+  bank: string;
+  account_type: "ahorros" | "corriente";
+  holder_name: string;
+  holder_id_type: "CC" | "CE" | "NIT" | "PP";
+  last4: string;
+  updated_at: string;
+  updated_by: string | null;
+}
+
+/** Asking to collect or to sell, from the app. A store needs `store_name`, `nit` and `host_id`. */
+export interface AppRequestIn {
+  kind: "collector" | "merchant";
+  name: string;
+  phone: string;
+  host_id?: string | null;
+  store_name?: string;
+  nit?: string;
+  site_id?: string | null;
+  place?: string;
+  hours?: string;
+  offer?: string;
+  bank?: BankAccountIn;
+}
+
+/** An institution or a collection center asking from the web, without an account. */
+export interface WebRequestIn {
+  kind: "host" | "center";
+  name: string;
+  email: string;
+  phone: string;
+  org_name: string;
+  host_kind?: "university" | "residential" | "business" | "public";
+  campuses?: string;
+  tax_id?: string;
+  address?: string;
+  payout_mode?: "transfer" | "account";
+  note?: string;
+  bank?: BankAccountIn;
 }
 
 export interface MerchantHome {
@@ -622,8 +697,12 @@ export function createApi(baseUrl: string) {
     sealBag: (token: string, code: string) => call<Bag>(`/v1/bags/${encodeURIComponent(code)}/seal`, post(), token),
 
     payment: (token: string, id: string) => call<Payment>(`/v1/payments/${id}`, {}, token),
-    paymentIntent: (token: string, id: string) => call<TypedExecute>(`/v1/payments/${id}/intent`, post(), token),
-    pay: (token: string, id: string, signed: SignedExecute) => call<Payment>(`/v1/payments/${id}/pay`, post(signed), token),
+    /** What to sign to pay the charge, or only `amount_cop` of it in ZYR (docs/adr/0052). */
+    paymentIntent: (token: string, id: string, amount_cop?: number) =>
+      call<TypedExecute>(`/v1/payments/${id}/intent`, post(amount_cop ? { amount_cop } : undefined), token),
+    /** `amount_cop` must be the same as in the intent the signature is for. */
+    pay: (token: string, id: string, signed: SignedExecute, amount_cop?: number) =>
+      call<Payment>(`/v1/payments/${id}/pay`, post(amount_cop ? { ...signed, amount_cop } : signed), token),
     merchant: (token: string) => call<MerchantHome>("/v1/merchant", {}, token),
     charge: (token: string, amount_cop: number, concept: string) =>
       call<Payment>("/v1/merchant/charges", post({ amount_cop, concept }), token),
@@ -635,6 +714,16 @@ export function createApi(baseUrl: string) {
      * merchant's bookkeeping (docs/adr/0045). */
     merchantExport: (token: string, period: Period, format: ExportFormat) =>
       file(`/v1/merchant/export?${exportQuery(period, format)}`, token),
+    /** The account Zyrcle pays the merchant at: the last four digits, never the number. */
+    merchantBank: (token: string) => call<BankAccountView | null>("/v1/merchant/bank", {}, token),
+    setMerchantBank: (token: string, bank: BankAccountIn) =>
+      call<BankAccountView>("/v1/merchant/bank", { method: "PUT", body: JSON.stringify(bank) }, token),
+
+    /** Asking for a part (docs/adr/0052). */
+    requestOptions: () => call<RequestOptions>("/v1/requests/options"),
+    myRequests: (token: string) => call<RoleRequest[]>("/v1/me/requests", {}, token),
+    askForPart: (token: string, body: AppRequestIn) => call<RoleRequest>("/v1/me/requests", post(body), token),
+    askFromWeb: (body: WebRequestIn) => call<RoleRequest>("/v1/requests", post(body)),
 
     demo: {
       containers: () => call<DemoContainer[]>("/v1/demo/containers"),

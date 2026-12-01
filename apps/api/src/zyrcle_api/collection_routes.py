@@ -191,27 +191,41 @@ async def name_collector(body: CollectorIn, _: Operator, request: Request) -> di
             raise HTTPException(
                 404, {"code": "not_found", "detail": "no participant has signed in with that"}
             )
-        if body.host_id is not None and await db.get(Host, body.host_id) is None:
-            raise HTTPException(404, {"code": "not_found", "detail": "unknown host"})
-        collector = await db.get(Collector, resident.id)
-        was_active = collector is not None and collector.active
-        if collector is None:
-            collector = Collector(resident_id=resident.id, name=body.name, active=body.active)
-            db.add(collector)
-        collector.name, collector.active, collector.host_id = body.name, body.active, body.host_id
-        # Told once the role starts, by email and in the app (docs/adr/0051).
-        notified: list[str] = []
-        if collector.active and not was_active:
-            host = await db.get(Host, body.host_id) if body.host_id else None
-            notified = await welcome_collector(
-                db,
-                request.app.state.settings,
-                resident,
-                host_name=host.name if host else None,
-                now=utcnow(),
-            )
+        collector, notified = await grant_collector(
+            db,
+            request.app.state.settings,
+            resident,
+            name=body.name,
+            host_id=body.host_id,
+            active=body.active,
+        )
         await db.commit()
         return {**collector_view(collector, resident), "notified": notified}
+
+
+async def grant_collector(
+    db, settings, resident: ResidentRow, *, name: str, host_id: uuid.UUID | None, active: bool
+) -> tuple[Collector, list[str]]:
+    """Name (or rename, or switch) a collector, in the caller's transaction. Also what approving a
+    collector's request does (docs/adr/0052)."""
+    host = None
+    if host_id is not None:
+        host = await db.get(Host, host_id)
+        if host is None:
+            raise HTTPException(404, {"code": "not_found", "detail": "unknown host"})
+    collector = await db.get(Collector, resident.id)
+    was_active = collector is not None and collector.active
+    if collector is None:
+        collector = Collector(resident_id=resident.id, name=name, active=active)
+        db.add(collector)
+    collector.name, collector.active, collector.host_id = name, active, host_id
+    # Told once the role starts, by email and in the app (docs/adr/0051).
+    notified: list[str] = []
+    if collector.active and not was_active:
+        notified = await welcome_collector(
+            db, settings, resident, host_name=host.name if host else None, now=utcnow()
+        )
+    return collector, notified
 
 
 def collector_view(c: Collector, r: ResidentRow) -> dict[str, Any]:

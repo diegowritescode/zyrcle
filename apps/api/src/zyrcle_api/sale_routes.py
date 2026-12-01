@@ -4,7 +4,7 @@ import hashlib
 import json
 import uuid
 from datetime import date, datetime, time
-from typing import Any
+from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Request
@@ -63,6 +63,8 @@ class ConfirmIn(BaseModel):
 
 class HostPatch(BaseModel):
     payout_address: str | None = Field(default=None, pattern=r"^0x[0-9a-fA-F]{40}$")
+    # docs/adr/0052. Absent: setting an address means being paid there, as before.
+    payout_mode: Literal["transfer", "account"] | None = None
 
     @field_validator("payout_address")
     @classmethod
@@ -319,13 +321,20 @@ async def list_hosts(_: Operator, request: Request) -> list[dict[str, Any]]:
 async def update_host(
     host_id: uuid.UUID, body: HostPatch, _: Operator, request: Request
 ) -> dict[str, Any]:
-    """Set where the host's share of each sale is paid. Parts waiting for it are paid next."""
+    """Set how and where the host's share of each sale is paid: by transfer, through the
+    custody key, or at an address (docs/adr/0052). Parts waiting for it are paid next."""
     async with request.app.state.maker() as db:
         host = await db.get(Host, host_id, with_for_update=True)
         if host is None:
             raise HTTPException(404, {"code": "not_found", "detail": "unknown host"})
-        host.payout_address = body.payout_address
-        if host.payout_address:
+        fields = body.model_fields_set
+        if "payout_address" in fields:
+            host.payout_address = body.payout_address
+        if body.payout_mode is not None:
+            host.payout_mode = body.payout_mode
+        elif body.payout_address:
+            host.payout_mode = "account"
+        if host.payout_address or host.payout_mode == "transfer":
             await db.execute(
                 update(SaleLine)
                 .where(SaleLine.status == "waiting")

@@ -67,7 +67,11 @@ class PaymentRequest(Base):
     )
     id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, default=uuid.uuid4)
     merchant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("resident.id"), index=True)
+    # What is paid in ZYR. The charge's price until a payer pays part of it (docs/adr/0052).
     amount_cop: Mapped[int] = mapped_column(BigInteger)
+    # The price the charge was made for, when the payer paid only part of it in ZYR: the rest was
+    # paid to the merchant outside Zyrcle. None when paid whole.
+    total_cop: Mapped[int | None] = mapped_column(BigInteger)
     concept: Mapped[str] = mapped_column(String(120))
     status: Mapped[str] = mapped_column(String(16))
     payer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("resident.id"), index=True)

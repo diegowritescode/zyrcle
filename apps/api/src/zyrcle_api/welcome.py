@@ -357,3 +357,183 @@ async def welcome_report_recipients(
         ):
             told.append(email)
     return told
+
+
+# ---------------------------------------------------------------- asking for a part (docs/adr/0052)
+
+REQUEST_KIND_NAMES = {
+    "collector": "recolector",
+    "merchant": "comercio",
+    "host": "institución",
+    "center": "centro de acopio",
+}
+
+
+async def tell_admins_new_request(
+    db: AsyncSession, settings: Settings, *, kind: str, now: datetime
+) -> int:
+    """Every active admin learns that requests are waiting, at most once an hour each, so a burst
+    of them (or someone flooding the public form) sends one email per admin, not one per request.
+    Returns how many admins were written to."""
+    admins = list(
+        await db.scalars(
+            select(OperatorRow.email).where(
+                OperatorRow.role == "admin", OperatorRow.active.is_(True)
+            )
+        )
+    )
+    hour = now.strftime("%Y-%m-%dT%H")
+    told = 0
+    for email in admins:
+        if await _email(
+            db,
+            settings,
+            to=email,
+            kind="request_new",
+            dedupe_key=f"request_new:{hashlib.sha256(email.encode()).hexdigest()[:16]}:{hour}",
+            subject="Hay solicitudes nuevas en Zyrcle",
+            title="Hay solicitudes nuevas",
+            lines=[
+                f"Llegó una solicitud de {REQUEST_KIND_NAMES.get(kind, kind)}, y puede haber "
+                "otras esperando.",
+                "Revísalas en la consola, en la pestaña Solicitudes: al aprobar una, la persona "
+                "recibe su bienvenida.",
+            ],
+            action=("Abrir la consola", web_url(settings, "/console")),
+            footer="Recibes este correo porque eres administrador de Zyrcle.",
+            now=now,
+        ):
+            told += 1
+    return told
+
+
+REQUEST_FOOTER = (
+    "Recibes este correo porque esta dirección se usó en una solicitud a Zyrcle. Si no fuiste tú, "
+    "ignóralo."
+)
+
+
+async def confirm_request_received(
+    db: AsyncSession,
+    settings: Settings,
+    *,
+    request_id: uuid.UUID,
+    kind: str,
+    to: str,
+    now: datetime,
+) -> bool:
+    """A request from the web (an institution, a collection center) is confirmed by email: the
+    person knows it arrived, and a mistyped address shows up at once."""
+    what = REQUEST_KIND_NAMES.get(kind, kind)
+    return await _email(
+        db,
+        settings,
+        to=to,
+        kind="request_received",
+        dedupe_key=f"request_received:{request_id}",
+        subject="Recibimos tu solicitud a Zyrcle",
+        title="Recibimos tu solicitud",
+        lines=[
+            f"Tu solicitud como {what} llegó al equipo de Zyrcle.",
+            "Una persona la revisa y te escribe a este correo o al teléfono que dejaste. Si la "
+            "aprobamos, te llega otro correo con lo que sigue.",
+        ],
+        action=("Qué hace cada quien en Zyrcle", guide_url(settings, _section(kind))),
+        footer=REQUEST_FOOTER,
+        now=now,
+    )
+
+
+def _section(kind: str) -> str:
+    return {
+        "collector": "recolectores",
+        "merchant": "comercios",
+        "host": "instituciones",
+        "center": "centros",
+    }.get(kind, "participantes")
+
+
+async def tell_request_rejected(
+    db: AsyncSession,
+    settings: Settings,
+    *,
+    request_id: uuid.UUID,
+    kind: str,
+    note: str,
+    to: str | None,
+    resident_id: uuid.UUID | None,
+    now: datetime,
+) -> list[Channel]:
+    """The person learns the answer and why, by email when there is one, and in the app."""
+    what = REQUEST_KIND_NAMES.get(kind, kind)
+    channels: list[Channel] = []
+    if to and await _email(
+        db,
+        settings,
+        to=to,
+        kind="request_rejected",
+        dedupe_key=f"request_rejected:{request_id}",
+        subject="Sobre tu solicitud a Zyrcle",
+        title="Tu solicitud no fue aprobada",
+        lines=[
+            f"Revisamos tu solicitud como {what} y por ahora no la aprobamos.",
+            f"La razón: {note}",
+            "Si algo cambió, puedes enviar una nueva cuando quieras.",
+        ],
+        action=("Qué hace cada quien en Zyrcle", guide_url(settings, _section(kind))),
+        footer=REQUEST_FOOTER,
+        now=now,
+    ):
+        channels.append("email")
+    if resident_id is not None and await _has_app(db, resident_id):
+        await enqueue_push(
+            db,
+            resident_id=resident_id,
+            kind="request_rejected",
+            dedupe_key=f"request_rejected:{request_id}",
+            title=f"Tu solicitud como {what} no fue aprobada",
+            body=note[:150],
+            data={"url": "/account"},
+            now=now,
+        )
+        channels.append("push")
+    return channels
+
+
+async def tell_host_paid(
+    db: AsyncSession,
+    settings: Settings,
+    host: Host,
+    *,
+    payout_id: uuid.UUID,
+    amount_cop: int,
+    bank_ref: str,
+    now: datetime,
+) -> list[str]:
+    """An institution paid in pesos gets the amount and the transfer's reference, at the addresses
+    of its monthly report. Returns the addresses written to."""
+    amount = f"{amount_cop:,}".replace(",", ".")
+    told: list[str] = []
+    for email in host.report_emails:
+        digest = hashlib.sha256(email.encode()).hexdigest()[:16]
+        if await _email(
+            db,
+            settings,
+            to=email,
+            kind="host_payout",
+            dedupe_key=f"host_payout:{payout_id}:{digest}",
+            subject=f"Zyrcle le transfirió ${amount} a {host.name}",
+            title="Le transferimos su parte",
+            lines=[
+                f"Zyrcle transfirió ${amount} pesos a la cuenta bancaria de {host.name}: su 10 % "
+                "de las ventas del material de sus sedes.",
+                f"Referencia de la transferencia: {bank_ref}.",
+                "Cada peso queda registrado en la cadena de Zyrcle, y el certificado mensual "
+                "muestra los kilos de los que salió.",
+            ],
+            action=("Qué recibe una institución", guide_url(settings, "instituciones")),
+            footer=REPORT_FOOTER,
+            now=now,
+        ):
+            told.append(email)
+    return told

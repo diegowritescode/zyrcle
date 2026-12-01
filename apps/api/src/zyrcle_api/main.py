@@ -7,6 +7,7 @@ import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from . import bank_vault
 from .account_routes import router as account_router
 from .api import router
 from .bank_routes import router as bank_router
@@ -21,6 +22,7 @@ from .config import Settings, get_settings
 from .db import make_engine, make_sessionmaker
 from .health import AlertWorker
 from .health import report as health_report
+from .host_payouts import router as host_payouts_router
 from .impact import AnchorWorker, ImpactService
 from .impact_routes import router as impact_router
 from .ipfs import PinataPin
@@ -39,6 +41,7 @@ from .ratelimit import RateLimitMiddleware
 from .recovery_worker import RecoveryWorker
 from .report_routes import router as report_router
 from .resident_login import router as resident_login_router
+from .role_requests import router as role_requests_router
 from .sale_routes import router as sale_router
 from .sessions import SessionService
 from .settlement import SettlementWorker
@@ -61,6 +64,10 @@ async def _every(seconds: float, job, name: str) -> None:
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     start_error_reports(settings)
+    if settings.bank_key:
+        # A wrong bank key would seal accounts nobody can open later: refuse to start instead
+        # (docs/adr/0052).
+        bank_vault.seal(settings.bank_key, "check", {"ok": "1"})
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -146,6 +153,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 chain,
                 load_account_file(settings.operator_key_file),  # type: ignore[arg-type]
                 load_account_file(settings.oracle_key_file),  # type: ignore[arg-type]
+                custody=(
+                    load_account_file(settings.custody_key_file).address
+                    if settings.custody_key_file
+                    else None
+                ),
             )
             app.state.settlements = settlements
             tasks.append(
@@ -179,6 +191,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             guardian_address = load_account_file(settings.guardian_key_file).address
             if guardian_address != gas_keys.get("oráculo"):
                 gas_keys["guardián"] = guardian_address
+        if settings.custody_enabled:
+            # It pays the gas of each institution's payout (docs/adr/0052).
+            gas_keys["custodia"] = load_account_file(settings.custody_key_file).address  # type: ignore[arg-type]
 
         async def snapshot():
             return await health_report(maker, settings, chain, gas_keys, bridge.connected.is_set())
@@ -265,6 +280,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(impact_router)
     app.include_router(payment_router)
     app.include_router(report_router)
+    app.include_router(role_requests_router)
+    app.include_router(host_payouts_router)
     if settings.demo_simulator_url:
         from .demo import router as demo_router
 

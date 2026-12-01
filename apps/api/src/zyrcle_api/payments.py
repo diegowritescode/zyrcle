@@ -106,11 +106,16 @@ def json_typed(typed: dict[str, Any]) -> dict[str, Any]:
 
 
 def payment_view(p: PaymentRequest, merchant: Merchant) -> dict[str, Any]:
+    total = p.total_cop or p.amount_cop
     return {
         "id": str(p.id),
         "qr": f"{PAYMENT_QR_PREFIX}{p.id}",
         "merchant": merchant.name,
+        # What is (or was) paid in ZYR, the charge's price, and what the payer pays the merchant
+        # outside Zyrcle when their balance covered only part of it (docs/adr/0052).
         "amount_cop": p.amount_cop,
+        "total_cop": total,
+        "rest_cop": total - p.amount_cop,
         "concept": p.concept,
         "status": p.status,
         "tx_hash": p.tx_hash,
@@ -196,8 +201,20 @@ class PaymentService:
         assert payer is not None and target is not None
         return payer, target
 
-    async def payment_intent(self, payment_id: uuid.UUID, payer_id: uuid.UUID) -> dict[str, Any]:
-        """What the payer's phone must sign to pay this charge."""
+    @staticmethod
+    def _part(p: PaymentRequest, amount_cop: int | None) -> int:
+        """What the payer pays in ZYR: the whole charge, or part of it (docs/adr/0052)."""
+        if amount_cop is None:
+            return p.amount_cop
+        if not 0 < amount_cop <= p.amount_cop:
+            raise Invalid("pay between 1 peso and the charge's price")
+        return amount_cop
+
+    async def payment_intent(
+        self, payment_id: uuid.UUID, payer_id: uuid.UUID, amount_cop: int | None = None
+    ) -> dict[str, Any]:
+        """What the payer's phone must sign to pay this charge, or `amount_cop` of it: when their
+        balance does not cover the price, they pay what it covers and the rest outside Zyrcle."""
         chain = self._need_chain()
         async with self._maker() as db:
             p = await db.get(PaymentRequest, payment_id)
@@ -207,17 +224,24 @@ class PaymentService:
                 raise Conflict("this charge is no longer open")
             if p.merchant_id == payer_id:
                 raise Invalid("a merchant cannot pay their own charge")
+            part = self._part(p, amount_cop)
             payer, target = await self._accounts(db, payer_id, p.merchant_id)
         balance = await chain.balance_wei(payer.address)
-        if balance < p.amount_cop * WEI_PER_COP:
+        if balance < part * WEI_PER_COP:
             raise Conflict("not enough ZYR for this payment")
         nonce = await chain.account_nonce(payer.address)
         deadline = int((self._now() + SIGNATURE_TTL).timestamp())
-        calls = [(target.address, p.amount_cop * WEI_PER_COP, b"")]
+        calls = [(target.address, part * WEI_PER_COP, b"")]
         return json_typed(typed_execute(self._s.chain_id, payer.address, calls, nonce, deadline))
 
     async def pay(
-        self, payment_id: uuid.UUID, payer_id: uuid.UUID, signature: str, deadline: int, nonce: int
+        self,
+        payment_id: uuid.UUID,
+        payer_id: uuid.UUID,
+        signature: str,
+        deadline: int,
+        nonce: int,
+        amount_cop: int | None = None,
     ) -> dict[str, Any]:
         now = self._now()
         async with self._maker() as db:
@@ -226,8 +250,9 @@ class PaymentService:
                 raise NotFound("unknown payment")
             if p.status != "open" or p.expires_at < now:
                 raise Conflict("this charge is no longer open")
+            part = self._part(p, amount_cop)
             payer, target = await self._accounts(db, payer_id, p.merchant_id)
-            calls = [(target.address, p.amount_cop * WEI_PER_COP, b"")]
+            calls = [(target.address, part * WEI_PER_COP, b"")]
             typed = typed_execute(self._s.chain_id, payer.address, calls, nonce, deadline)
             if signer_of(typed, signature) != payer.owner_address:
                 raise Forbidden("the signature is not from this phone's key")
@@ -235,6 +260,9 @@ class PaymentService:
                 raise Conflict("the signature expired; try again")
             p.status, p.payer_id, p.signature = "paying", payer_id, signature
             p.deadline, p.nonce, p.next_attempt_at = deadline, nonce, now
+            if part < p.amount_cop:
+                # `amount_cop` stays what moves in ZYR, so every sum of it stays right.
+                p.total_cop, p.amount_cop = p.amount_cop, part
             m = await db.get(Merchant, p.merchant_id)
             assert m is not None
             try:
@@ -466,13 +494,20 @@ class RelayWorker:
             if tx:
                 if model is PaymentRequest:
                     row.status, row.tx_hash, row.paid_at = "paid", tx, now
+                    rest = (row.total_cop or row.amount_cop) - row.amount_cop
                     await enqueue(
                         db,
                         resident_id=row.merchant_id,
                         kind="payment_received",
                         dedupe_key=f"payment_received:{row.id}",
                         title=f"Recibiste {row.amount_cop:,} pesos".replace(",", "."),
-                        body=row.concept,
+                        body=(
+                            f"{row.concept}. Faltan {rest:,} pesos por fuera de Zyrcle.".replace(
+                                ",", "."
+                            )
+                            if rest
+                            else row.concept
+                        ),
                         data={"url": "/shop"},
                         now=now,
                     )

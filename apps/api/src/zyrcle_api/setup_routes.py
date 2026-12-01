@@ -50,6 +50,9 @@ class HostIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     kind: Literal["university", "residential", "business", "public"]
     payout_address: str | None = Field(default=None, pattern=r"^0x[0-9a-fA-F]{40}$")
+    # How it receives its share (docs/adr/0052). Absent: to the address when one is given (as
+    # before), else by transfer.
+    payout_mode: Literal["transfer", "account"] | None = None
 
 
 class SiteIn(ScheduleIn):
@@ -83,6 +86,7 @@ def host_view(h: Host) -> dict[str, Any]:
         "name": h.name,
         "kind": h.kind,
         "payout_address": h.payout_address,
+        "payout_mode": h.payout_mode,
     }
 
 
@@ -94,6 +98,7 @@ async def create_host(body: HostIn, _: Operator, request: Request) -> dict[str, 
             name=body.name,
             kind=body.kind,
             payout_address=body.payout_address.lower() if body.payout_address else None,
+            payout_mode=body.payout_mode or ("account" if body.payout_address else "transfer"),
         )
         db.add(h)
         await db.commit()

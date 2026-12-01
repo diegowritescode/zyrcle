@@ -100,12 +100,16 @@ class SettlementWorker:
         operator,
         oracle,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        custody: str | None = None,
     ):
         self._maker = maker
         self._chain = chain
         self._operator = operator
         self._oracle = oracle
         self._now = clock
+        # Where the shares of institutions paid by transfer go until they are paid out in pesos
+        # (docs/adr/0052). None: those shares wait, as a share without an address always did.
+        self._custody = custody.lower() if custody else None
 
     async def run_once(self, batch: int = 5) -> int:
         claimed = await self._claim(batch)
@@ -281,10 +285,15 @@ class SettlementWorker:
         order = sorted(by_host, key=str)
         host_amounts = pro_rata(split.host, [by_host[h] for h in order])
         plan.hosts = [
-            Share("host", str(h), hosts[h].payout_address, by_host[h], cop)
+            Share("host", str(h), self._host_address(hosts[h]), by_host[h], cop)
             for h, cop in zip(order, host_amounts, strict=True)
         ]
         return plan
+
+    def _host_address(self, host: Host) -> str | None:
+        """An institution paid by transfer is paid through the custody key; one paid to an account,
+        at that account (docs/adr/0052)."""
+        return self._custody if host.payout_mode == "transfer" else host.payout_address
 
     # ------------------------------------------------------------------ execution
 

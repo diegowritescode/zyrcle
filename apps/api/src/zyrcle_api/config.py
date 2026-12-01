@@ -56,7 +56,7 @@ class Settings(BaseSettings):
     docs_enabled: bool = True
     # The data-processing policy in force (its date), and whether depositing requires having
     # accepted it. Off until the pilot, so apps installed before the consent screen keep working.
-    privacy_version: str = "2026-11-22"
+    privacy_version: str = "2026-11-30"
     require_consent: bool = False
     # Health warnings, emailed to admins at most once a day per kind.
     alert_interval_s: float = 600.0
@@ -89,6 +89,13 @@ class Settings(BaseSettings):
     # key; production should give it its own.
     guardian_key_file: str | None = None
     recovery_interval_s: float = 5.0
+    # The key that holds institutions' shares until they are paid in pesos (docs/adr/0052). Without
+    # it, the shares of institutions paid by transfer wait.
+    custody_key_file: str | None = None
+
+    # Merchants' and institutions' bank accounts are sealed with this key: 32 random bytes in
+    # base64 (docs/adr/0052). Without it, nobody is asked for a bank account.
+    bank_key: str | None = None
 
     # Email through Resend's HTTP API (https://resend.com/docs/api-reference/emails/send-email):
     # verification codes and recovery alerts. No key, no email (and no recovery).
@@ -174,6 +181,15 @@ class Settings(BaseSettings):
     @property
     def recovery_enabled(self) -> bool:
         return self.accounts_enabled and self.email_enabled
+
+    @property
+    def bank_enabled(self) -> bool:
+        return bool(self.bank_key)
+
+    @property
+    def custody_enabled(self) -> bool:
+        """Institutions paid by transfer: the custody key redeems, the operator key settles."""
+        return self.sales_enabled and bool(self.custody_key_file)
 
 
 @lru_cache

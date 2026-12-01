@@ -34,6 +34,11 @@ x-api-env: &api-env
   # The AccountFactory guardian: starts recoveries and relays signed payments (ADR 0010, 0029, 0040).
   # deploy.sh points GUARDIAN_KEY_PATH at the oracle key until the guardian has its own.
   ZYRCLE_GUARDIAN_KEY_FILE: /run/secrets/guardian.key
+  # The custody key: holds institutions' shares until they are paid in pesos (ADR 0052, runbook
+  # 9.16). Unset: those shares wait. The mount below falls back to /dev/null, never read then.
+  ZYRCLE_CUSTODY_KEY_FILE: ${CUSTODY_KEY_PATH:+/run/secrets/custody.key}
+  # Seals merchants' and institutions' bank accounts (ADR 0052). Empty: nobody is asked for one.
+  ZYRCLE_BANK_KEY: ${BANK_KEY:-}
   # Interactive API docs are for development (ADR 0028).
   ZYRCLE_DOCS_ENABLED: "false"
   # Only if "enhanced security for push notifications" is on in the Expo project (ADR 0008).
@@ -103,6 +108,7 @@ services:
       - ${ORACLE_KEY_PATH:?}:/run/secrets/oracle.key:ro
       - ${OPERATOR_KEY_PATH:?set OPERATOR_KEY_PATH in deploy/.env (ADR 0013)}:/run/secrets/operator.key:ro
       - ${GUARDIAN_KEY_PATH:?run deploy/deploy.sh, which sets GUARDIAN_KEY_PATH}:/run/secrets/guardian.key:ro
+      - ${CUSTODY_KEY_PATH:-/dev/null}:/run/secrets/custody.key:ro
     depends_on:
       postgres: { condition: service_healthy }
       mosquitto: { condition: service_started }

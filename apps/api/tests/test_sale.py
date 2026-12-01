@@ -345,3 +345,103 @@ async def test_the_console_suggests_the_median_price_of_a_centers_recent_sales(
         json={"buyer": "x", "center_id": unknown["center_id"], "ticket_ref": "T", "lines": []},
     )
     assert bad.status_code in (404, 422)
+
+
+CUSTODY_KEY = "0x47e179ec197488593b187f80a00eb0da91f1b9d0b13f8733639f19c30a34926a"  # anvil #4
+
+
+async def test_an_institution_paid_by_transfer_gets_pesos_through_the_custody_key(
+    app, client, settings, chain_env, resend, monkeypatch, tmp_path
+):
+    """docs/adr/0052: its share went to the custody key; the operator pays it out in pesos."""
+    from zyrcle_api import bank_vault
+    from zyrcle_api.chain import host_payout_ref, load_account
+    from zyrcle_api.models import Host, SaleLine, Settlement
+
+    chain = chain_env["chain"]
+    key_file = tmp_path / "custody.key"
+    key_file.write_text(CUSTODY_KEY)
+    custody = load_account(CUSTODY_KEY).address.lower()
+    monkeypatch.setattr(settings, "custody_key_file", str(key_file))
+    monkeypatch.setattr(settings, "bank_key", bank_vault.new_key())
+    email = f"tesoreria-{uuid.uuid4().hex[:6]}@universidad.test"
+    r = await client.post(
+        "/v1/operator/hosts", headers=OPS, json={"name": "Colegio Mayor", "kind": "university"}
+    )
+    host = r.json()
+    assert host["payout_mode"] == "transfer"  # new institutions are paid in pesos
+    url = f"/v1/operator/hosts/{host['id']}/payouts"
+    status = (await client.get(url, headers=OPS)).json()
+    assert (status["owed_cop"], status["custody"], status["bank"]) == (0, True, None)
+
+    async def owed_share(cop: int) -> None:
+        async with app.state.maker() as db:
+            used = select(Settlement.line_id).where(Settlement.party_ref == host["id"])
+            line = await db.scalar(select(SaleLine).where(SaleLine.id.not_in(used)).limit(1))
+            assert line is not None  # left by the sales above
+            db.add(
+                Settlement(
+                    id=uuid.uuid4(),
+                    line_id=line.id,
+                    party="host",
+                    party_ref=host["id"],
+                    address=custody,
+                    grams=100,
+                    share_cop=cop,
+                    paid_cop=cop,
+                )
+            )
+            h = await db.get(Host, uuid.UUID(host["id"]))
+            h.report_emails = [email]  # type: ignore[union-attr]
+            await db.commit()
+
+    await owed_share(2_500)
+    assert (await client.get(url, headers=OPS)).json()["owed_cop"] == 2_500
+    r = await client.post(url, headers=OPS)
+    assert r.status_code == 409 and "bank account" in r.text  # nowhere to transfer yet
+    bank = {
+        "bank": "Banco de Bogotá",
+        "account_type": "corriente",
+        "number": "0001234567",
+        "holder_name": "Colegio Mayor",
+        "holder_id_type": "NIT",
+        "holder_id": "890900111",
+    }
+    r = await client.put(f"/v1/operator/bank-accounts/host/{host['id']}", headers=OPS, json=bank)
+    assert r.status_code == 200 and r.json()["last4"] == "4567"
+
+    before = await chain.state()
+    r = await client.post(url, headers=OPS)
+    assert r.status_code == 201, r.text
+    payout = r.json()
+    assert (payout["status"], payout["amount_cop"]) == ("pending", 2_500)
+    _, wei, state = await chain.redemption(host_payout_ref(uuid.UUID(payout["id"])))
+    assert (wei // WEI_PER_COP, state) == (2_500, 1)
+    assert (await client.post(url, headers=OPS)).status_code == 409  # one in flight
+    assert (await client.get(url, headers=OPS)).json()["owed_cop"] == 0
+
+    r = await client.post(
+        f"/v1/operator/host-payouts/{payout['id']}/settle",
+        headers=OPS,
+        json={"bank_ref": "TRF-2026-11-0042"},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "settled" and r.json()["notified"] == [email]
+    after = await chain.state()
+    assert before.backing_cop - after.backing_cop == 2_500  # the pesos left the bank
+    await wait_for(lambda: resend.to(email, kind="host_payout"), timeout=5)
+    assert "TRF-2026-11-0042" in resend.to(email, kind="host_payout")[0]["text"]
+
+    # A transfer that cannot be made gives the ZYR back to the custody key: owed again.
+    await owed_share(1_000)
+    payout = (await client.post(url, headers=OPS)).json()
+    r = await client.post(f"/v1/operator/host-payouts/{payout['id']}/refund", headers=OPS)
+    assert r.status_code == 200 and r.json()["status"] == "refunded"
+    assert (await client.get(url, headers=OPS)).json()["owed_cop"] == 1_000
+
+    # Paid at an account instead, there is nothing to pay out from the console.
+    r = await client.patch(
+        f"/v1/operator/hosts/{host['id']}", headers=OPS, json={"payout_mode": "account"}
+    )
+    assert r.status_code == 200 and r.json()["payout_mode"] == "account"
+    assert (await client.post(url, headers=OPS)).status_code == 409

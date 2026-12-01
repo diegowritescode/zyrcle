@@ -26,6 +26,9 @@ dependencies = [
   "openpyxl>=3.1",
   # The monthly certificate's PDF, with its QR (ADR 0046).
   "reportlab>=5.1",
+  # Bank accounts sealed with AES-256-GCM (ADR 0052). Already installed through zyrcle-protocol;
+  # named here because the API imports it.
+  "cryptography>=46",
   "zyrcle-protocol",
 ]
 

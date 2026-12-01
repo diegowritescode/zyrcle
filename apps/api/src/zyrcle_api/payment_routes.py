@@ -47,6 +47,17 @@ class RedeemIn(BaseModel):
     amount_cop: int = Field(gt=0, le=100_000_000)
 
 
+class PartIn(BaseModel):
+    """Pay only this much of a charge in ZYR; the rest goes to the merchant outside Zyrcle
+    (docs/adr/0052). Absent: the whole charge."""
+
+    amount_cop: int | None = Field(default=None, gt=0, le=1_000_000)
+
+
+class PaySignedIn(SignedIn):
+    amount_cop: int | None = Field(default=None, gt=0, le=1_000_000)
+
+
 # ---------------------------------------------------------------- participants
 
 
@@ -60,21 +71,25 @@ async def get_payment(payment_id: uuid.UUID, _: Resident, payments: Payments) ->
 
 @router.post("/payments/{payment_id}/intent")
 async def payment_intent(
-    payment_id: uuid.UUID, resident: Resident, payments: Payments
+    payment_id: uuid.UUID, resident: Resident, payments: Payments, body: PartIn | None = None
 ) -> dict[str, Any]:
     """The EIP-712 message the payer's phone signs: one transfer from their account."""
     try:
-        return await payments.payment_intent(payment_id, resident)
+        return await payments.payment_intent(
+            payment_id, resident, body.amount_cop if body else None
+        )
     except SessionError as e:
         raise _http(e) from None
 
 
 @router.post("/payments/{payment_id}/pay")
 async def pay(
-    payment_id: uuid.UUID, body: SignedIn, resident: Resident, payments: Payments
+    payment_id: uuid.UUID, body: PaySignedIn, resident: Resident, payments: Payments
 ) -> dict[str, Any]:
     try:
-        return await payments.pay(payment_id, resident, body.signature, body.deadline, body.nonce)
+        return await payments.pay(
+            payment_id, resident, body.signature, body.deadline, body.nonce, body.amount_cop
+        )
     except SessionError as e:
         raise _http(e) from None
 
@@ -214,31 +229,51 @@ async def name_merchant(body: MerchantIn, _: Operator, request: Request) -> dict
             raise HTTPException(
                 404, {"code": "not_found", "detail": "no participant has signed in with that"}
             )
-        if body.host_id is not None and await db.get(Host, body.host_id) is None:
-            raise HTTPException(404, {"code": "not_found", "detail": "unknown host"})
-        if body.site_id is not None:
-            site = await db.get(Site, body.site_id)
-            if site is None or site.host_id != body.host_id:
-                raise HTTPException(
-                    422,
-                    {"code": "invalid", "detail": "the site must belong to the merchant's host"},
-                )
-        m = await db.get(Merchant, resident.id)
-        was_active = m is not None and m.active
-        if m is None:
-            m = Merchant(resident_id=resident.id, name=body.name, nit=body.nit)
-            db.add(m)
-        m.name, m.nit, m.host_id, m.active = body.name, body.nit, body.host_id, body.active
-        m.site_id, m.place = body.site_id, _text(body.place)
-        m.hours, m.offer = _text(body.hours), _text(body.offer)
-        # Told once the role starts, by email and in the app (docs/adr/0051).
-        notified: list[str] = []
-        if m.active and not was_active:
-            notified = await welcome_merchant(
-                db, request.app.state.settings, resident, name=m.name, now=auth.utcnow()
-            )
+        m, notified = await grant_merchant(db, request.app.state.settings, resident, body)
         await db.commit()
         return {**merchant_view(m, resident), "notified": notified}
+
+
+class MerchantFields(BaseModel):
+    """What a merchant is, without whose account it is."""
+
+    name: str = Field(min_length=1, max_length=200)
+    nit: str = Field(min_length=3, max_length=32, description="tax id, the KYC reference")
+    host_id: uuid.UUID | None = None
+    active: bool = True
+    site_id: uuid.UUID | None = None
+    place: str | None = Field(default=None, max_length=200)
+    hours: str | None = Field(default=None, max_length=120)
+    offer: str | None = Field(default=None, max_length=300)
+
+
+async def grant_merchant(
+    db, settings, resident: ResidentRow, body: MerchantFields | MerchantIn
+) -> tuple[Merchant, list[str]]:
+    """Name (or update, or switch) a merchant, in the caller's transaction. Also what approving a
+    merchant's request does (docs/adr/0052)."""
+    if body.host_id is not None and await db.get(Host, body.host_id) is None:
+        raise HTTPException(404, {"code": "not_found", "detail": "unknown host"})
+    if body.site_id is not None:
+        site = await db.get(Site, body.site_id)
+        if site is None or site.host_id != body.host_id:
+            raise HTTPException(
+                422,
+                {"code": "invalid", "detail": "the site must belong to the merchant's host"},
+            )
+    m = await db.get(Merchant, resident.id)
+    was_active = m is not None and m.active
+    if m is None:
+        m = Merchant(resident_id=resident.id, name=body.name, nit=body.nit)
+        db.add(m)
+    m.name, m.nit, m.host_id, m.active = body.name, body.nit, body.host_id, body.active
+    m.site_id, m.place = body.site_id, _text(body.place)
+    m.hours, m.offer = _text(body.hours), _text(body.offer)
+    # Told once the role starts, by email and in the app (docs/adr/0051).
+    notified: list[str] = []
+    if m.active and not was_active:
+        notified = await welcome_merchant(db, settings, resident, name=m.name, now=auth.utcnow())
+    return m, notified
 
 
 @router.get("/operator/merchants")
@@ -307,7 +342,12 @@ async def list_redemptions(
         if status is not None:
             query = query.where(RedemptionRequest.status == status)
         return [
-            {**redemption_view(r), "merchant": m.name, "nit": m.nit}
+            {
+                **redemption_view(r),
+                "merchant": m.name,
+                "nit": m.nit,
+                "merchant_id": str(m.resident_id),
+            }
             for r, m in await db.execute(query)
         ]
 

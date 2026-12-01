@@ -43,6 +43,8 @@ CODE_ROUTES = {
     ("POST", "/v1/center/login"),
     ("POST", "/v1/auth/email/code"),
     ("POST", "/v1/auth/email"),
+    # The public request form (docs/adr/0052): it writes to the outbox, like asking for a code.
+    ("POST", "/v1/requests"),
 }
 WRITES = {"POST", "PUT", "PATCH", "DELETE"}
 EXEMPT = {"/health"}

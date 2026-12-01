@@ -141,6 +141,60 @@ async def test_a_participant_pays_a_merchant_without_gas_or_a_deployed_account(
     assert r.status_code == 403
 
 
+async def test_a_balance_that_falls_short_pays_part_and_the_rest_goes_outside_zyrcle(
+    app, client, settings, chain_env
+):
+    """docs/adr/0052: 60 pesos of ZYR toward a 100-peso charge; the merchant collects 40 in cash."""
+    chain = chain_env["chain"]
+    shop = await merchant_account(client, settings, name="Panadería del Bloque")
+    payer = await sign_in(client, settings)
+    await fund(chain, payer["address"], 60)
+    charge = (
+        await client.post(
+            "/v1/merchant/charges",
+            headers=headers(shop),
+            json={"amount_cop": 100, "concept": "Almuerzo"},
+        )
+    ).json()
+    assert (charge["total_cop"], charge["rest_cop"]) == (100, 0)
+    url = f"/v1/payments/{charge['id']}"
+
+    r = await client.post(f"{url}/intent", headers=headers(payer))
+    assert r.status_code == 409  # the whole charge needs 100
+    r = await client.post(f"{url}/intent", headers=headers(payer), json={"amount_cop": 101})
+    assert r.status_code == 422  # never more than the charge
+    typed = (
+        await client.post(f"{url}/intent", headers=headers(payer), json={"amount_cop": 60})
+    ).json()
+    assert int(typed["message"]["calls"][0]["value"]) == 60 * WEI_PER_COP
+
+    # The signature is for 60: paying it as the whole charge does not match.
+    signed = sign(payer, typed)
+    r = await client.post(f"{url}/pay", headers=headers(payer), json=signed)
+    assert r.status_code == 403
+    r = await client.post(f"{url}/pay", headers=headers(payer), json={**signed, "amount_cop": 60})
+    assert r.status_code == 200, r.text
+    paid = await wait_status(client, payer, charge["id"], "paid")
+    assert (paid["amount_cop"], paid["total_cop"], paid["rest_cop"]) == (60, 100, 40)
+    assert await zyr(chain, shop["address"]) == 60
+    assert await zyr(chain, payer["address"]) == 0
+
+    # The merchant is told what is left to collect, and sees it in their charges.
+    from sqlalchemy import select
+
+    from zyrcle_api.models import Notification
+
+    async with app.state.maker() as db:
+        note = await db.scalar(
+            select(Notification).where(
+                Notification.dedupe_key == f"payment_received:{charge['id']}"
+            )
+        )
+        assert note is not None and "Faltan 40 pesos" in note.body
+    home = (await client.get("/v1/merchant", headers=headers(shop))).json()
+    assert home["charges"][0]["rest_cop"] == 40
+
+
 async def test_a_merchant_redeems_zyr_and_the_operator_pays_or_refunds(client, settings, chain_env):
     chain = chain_env["chain"]
     shop = await merchant_account(client, settings, "Papelería del Campus")
