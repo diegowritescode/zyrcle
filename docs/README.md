@@ -19,7 +19,7 @@ the same commit.
 | Use Zyrcle, not work on it: what each party does, how to install the app | the guide in the web app, [`/guia`](https://zyrcle.deviego.xyz/guia) ([ADR 0051](adr/0051-everyone-finds-their-part.md)) |
 | Understand what Zyrcle is and how its parts fit | [architecture.md](architecture.md) |
 | Follow a deposit, a collection, a sale, a payment, a recovery or a Safe signature step by step | [flows.md](flows.md) |
-| Know why something is the way it is, and who decided it | [adr/](adr/README.md): 51 records, 0001 to 0051 |
+| Know why something is the way it is, and who decided it | [adr/](adr/README.md): 52 records, 0001 to 0052 |
 | See how the project got here, from the 2025 hackathon | [history.md](history.md) |
 | Work on the code: layout, conventions, running it locally | [repository.md](repository.md) |
 | Run every party's journey in a browser, as CI does | [e2e/README.md](../e2e/README.md) |

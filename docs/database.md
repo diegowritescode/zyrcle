@@ -6,7 +6,7 @@ who are new to the codebase.
 
 The code is the source of truth: [`models/`][models] and the migrations in
 [`migrations/versions/`][versions]. If this document and the code disagree, the code wins, and this
-document needs a fix. This document describes the schema at migration `0020`: 40 tables, plus
+document needs a fix. This document describes the schema at migration `0021`: 44 tables, plus
 Alembic's own.
 
 ## Contents
@@ -496,20 +496,23 @@ sites ([ADR 0011][adr-0011], [ADR 0013][adr-0013]).
 | `id` | uuid | no | Primary key. |
 | `name` | varchar(200) | no | Display name. |
 | `kind` | varchar(16) | no | `university`, `residential`, `business` or `public`. |
-| `payout_address` | varchar(42) | yes | Where the host's share of each sale is paid. Null until an operator sets it. While it is null, the host's part of a sale waits. |
+| `payout_address` | varchar(42) | yes | Where the host's share of each sale is paid when `payout_mode` is `account`. Null until an operator sets it. While it is null, the host's part of a sale waits. |
 | `created_at` | timestamptz | no | Default `now()`. |
 | `monthly_report` | boolean | no | Default false. The host gets the previous month's certificate by email in the first days of each month ([ADR 0046][adr-0046]). Since migration `0018`. |
 | `report_emails` | varchar(254)[] | no | Default `{}`. Who receives the monthly report, normalized, at most ten; at least one while `monthly_report` is on. |
 | `monthly_goal_kg` | integer | yes | Kilograms the host means to recover each month, across its sites. Null: no goal. |
 
 - `host_kind_valid`: CHECK on `kind`.
+- `host_payout_mode_valid`: CHECK on `payout_mode`.
 
 **Written by:** `create_host` in [`setup_routes.py`][setup-routes] (`POST /v1/operator/hosts`); `update_host` in
 [`sale_routes.py`][sale-routes] (`PATCH /v1/operator/hosts/{id}`), which also makes waiting sale
-lines retry at once when it sets an address; `set_reporting` in [`report_routes.py`][report-routes]
+lines retry at once when it sets an address or switches to `transfer`; `set_reporting` in [`report_routes.py`][report-routes]
 (`PUT /v1/operator/hosts/{id}/reporting`: `monthly_report`, `report_emails`, `monthly_goal_kg`);
+`approve` in [`role_requests.py`][role-requests] (an institution's approved request, [ADR 0052][adr-0052]);
 [`demo_seed.py`][demo-seed]; migration `0005`, which created one
-`residential` host per existing residence, with the same id.
+`residential` host per existing residence, with the same id; migration `0021`, which set
+`payout_mode` to `account` on every host that existed.
 **Read by:** [`settlement.py`][settlement] (host shares), [`public.py`][public] (host dashboards),
 operator routes.
 
@@ -1334,7 +1337,8 @@ A merchant's charge, paid by a participant's signed `Execute` that the backend r
 |---|---|---|---|
 | `id` | uuid | no | Primary key. The QR is `zyrcle://p/<id>`. |
 | `merchant_id` | uuid | no | FK → `resident.id`: the merchant. |
-| `amount_cop` | bigint | no | The charge. |
+| `amount_cop` | bigint | no | What is paid in ZYR: the charge, or the part of it the payer's balance covered ([ADR 0052][adr-0052]). Every sum of ZYR moved reads this column. |
+| `total_cop` | bigint | yes | The charge's price when the payer paid only part of it in ZYR; the rest went to the merchant outside Zyrcle. Null when paid whole. Since migration `0021`. |
 | `concept` | varchar(120) | no | What it is for; may be empty. |
 | `status` | varchar(16) | no | See [section 4.9](#49-other-status-columns). |
 | `payer_id` | uuid | yes | FK → `resident.id`: who paid, set when they sign. |
@@ -1538,7 +1542,7 @@ The outbox for push notifications. It is written in the transaction that caused 
 |---|---|---|---|
 | `id` | uuid | no | Primary key. |
 | `resident_id` | uuid | no | FK → `resident.id`: who to notify. |
-| `kind` | varchar(32) | no | `deposit_review`, `deposit_rejected`, `deposit_approved`, `payout_confirmed`, `settlement_paid`, `deposit_sold`, `container_full` ([ADR 0041](adr/0041-participant-timeline-impact-and-where-to-spend.md), [ADR 0042](adr/0042-collector-fill-alerts-and-earnings.md)), `recovery_started`, `recovery_done`, `recovery_cancelled`, `payment_received`, `redemption_settled`, `redemption_refunded` or `role_granted` (an operator named them collector or merchant, [ADR 0051][adr-0051]). |
+| `kind` | varchar(32) | no | `deposit_review`, `deposit_rejected`, `deposit_approved`, `payout_confirmed`, `settlement_paid`, `deposit_sold`, `container_full` ([ADR 0041](adr/0041-participant-timeline-impact-and-where-to-spend.md), [ADR 0042](adr/0042-collector-fill-alerts-and-earnings.md)), `recovery_started`, `recovery_done`, `recovery_cancelled`, `payment_received`, `redemption_settled`, `redemption_refunded`, `role_granted` (an operator named them collector or merchant, [ADR 0051][adr-0051]) or `request_rejected` (their request for a part was turned down, [ADR 0052][adr-0052]). |
 | `dedupe_key` | varchar(120) | no | Unique. Usually `<kind>:<id of the cause>`, for example `payout_confirmed:<payout id>`; a role grant is `role_granted:<collector or merchant>:<resident id>:<date>` (at most once a day), a redemption decision `redemption:<id>:<status>`. |
 | `title` | varchar(120) | no | Notification title. |
 | `body` | varchar(400) | no | Notification text. |
@@ -1573,7 +1577,7 @@ through Resend's HTTP API ([ADR 0010][adr-0010]).
 | Column | Type | Null | Meaning |
 |---|---|---|---|
 | `id` | uuid | no | Primary key. Also the `Idempotency-Key` sent to Resend. |
-| `kind` | varchar(32) | no | `code_verify`, `code_recover`, `code_operator`, `code_center`, `code_resident` (one per sign-in audience: the console, the center portal, a participant on the web), `recovery_started`, `recovery_cancelled`, `recovery_done`, `alert` (a health warning to each active admin, [ADR 0028][adr-0028]), `monthly_report` (a host's certificate with its PDF, [ADR 0046][adr-0046]), or `welcome_resident`, `welcome_collector`, `welcome_merchant`, `welcome_operator`, `welcome_center`, `welcome_report` (someone was given a part, [ADR 0051][adr-0051]). |
+| `kind` | varchar(32) | no | `code_verify`, `code_recover`, `code_operator`, `code_center`, `code_resident` (one per sign-in audience: the console, the center portal, a participant on the web), `recovery_started`, `recovery_cancelled`, `recovery_done`, `alert` (a health warning to each active admin, [ADR 0028][adr-0028]), `monthly_report` (a host's certificate with its PDF, [ADR 0046][adr-0046]), or `welcome_resident`, `welcome_collector`, `welcome_merchant`, `welcome_operator`, `welcome_center`, `welcome_report` (someone was given a part, [ADR 0051][adr-0051]), or `request_new` (to admins, at most one an hour), `request_received`, `request_rejected` and `host_payout` (an institution paid in pesos) ([ADR 0052][adr-0052]). |
 | `dedupe_key` | varchar(120) | no | Unique. For example `code:<email_code id>`, `code_<audience>:<operator_code id>`, `recovery_started:<recovery id>`, `alert:<warning kind>:<day>:<email>` (at most one per kind, day and admin), `monthly-report:<report id>:<email>`, `welcome_resident:<resident id>` (once ever), `welcome_<collector, merchant, operator or center>:<id>:<date>` (at most once a day) or `welcome_report:<host id>:<first 16 hex of the email's SHA-256>` (once per host and address). |
 | `to` | varchar(254) | no | Recipient. `to` is an SQL keyword: quote it in raw SQL. |
 | `subject` | varchar(200) | no | Subject. |
@@ -1655,10 +1659,106 @@ for the console's and the portal's sign-in, and for participants signing in on t
 ([`resident_login.py`](../apps/api/src/zyrcle_api/resident_login.py)). An email is enqueued only
 for an active account's address, except for participants, where any address may sign up.
 
+### 3.7b Requests, bank accounts and institutions' payouts
+
+Asking for a part, and the money that goes out by bank transfer ([ADR 0052][adr-0052]). The rows are
+written by [`role_requests.py`][role-requests], [`bank_vault.py`][bank-vault] and
+[`host_payouts.py`][host-payouts].
+
+#### `role_request`
+
+Someone asking to collect or to sell (from the app, signed in), or an institution or a collection
+center asking from the web (no account). An operator approves or rejects it.
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| `id` | uuid | no | Primary key. |
+| `kind` | varchar(16) | no | `collector`, `merchant`, `host` or `center`. |
+| `status` | varchar(16) | no | Default `pending`. See [section 4.9](#49-other-status-columns). |
+| `resident_id` | uuid | yes | FK → `resident.id`: the account asking, for `collector` and `merchant`; null for the others. |
+| `name` | varchar(200) | no | The person to talk to: themselves, or the institution's or center's contact. |
+| `email` | varchar(254) | yes | The contact's email, lowercase, for `host` and `center`. |
+| `phone` | varchar(40) | yes | Digits and a leading `+`. |
+| `details` | jsonb | no | Default `{}`. What the kind asks for: the institution to collect for; a store's name, NIT, campus, site, place, hours and offer; an institution's name, kind, campuses, address, how it wants its share; a center's name, NIT and address. Never the bank account. |
+| `created_at` | timestamptz | no | |
+| `reviewed_by`, `reviewed_at` | varchar(254), timestamptz | yes | The operator who approved or rejected it, and when. |
+| `note` | varchar(1000) | yes | Why it was rejected: the person reads it. |
+| `result_ref` | varchar(64) | yes | What approving created: the resident, host or collection center id. |
+
+- `role_request_kind_valid`, `role_request_status_valid`.
+- `role_request_account_valid`: an account exactly for `collector` and `merchant`;
+  `role_request_email_valid`: an email for the others.
+- `one_pending_request_per_account` (unique `(resident_id, kind)` while pending, for app kinds) and
+  `one_pending_request_per_email` (unique `(email, kind)` while pending, for web kinds).
+- `role_request_status_idx` on `(status, created_at)`; `ix_role_request_resident_id`.
+
+**Written by:** `ask_from_app`, `ask_from_web`, `approve` and `reject` in
+[`role_requests.py`][role-requests]. **Read by:** the same module (the console's list, the
+participant's own requests).
+
+#### `bank_account`
+
+Where Zyrcle transfers pesos: a merchant's redemptions, an institution's share. One per owner.
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| `id` | uuid | no | Primary key. |
+| `owner_kind` | varchar(16) | no | `request` (given with a request, before approval), `merchant` or `host`. |
+| `owner_id` | uuid | no | The request's id, the merchant's resident id or the host's id. No foreign key: it points at one of three tables. |
+| `bank`, `account_type` | varchar(80), varchar(16) | no | The bank, and `ahorros` or `corriente`. |
+| `holder_name`, `holder_id_type` | varchar(200), varchar(8) | no | The holder, and `CC`, `CE`, `NIT` or `PP`. |
+| `last4` | varchar(4) | no | The account number's last four digits, so the console can say which account it is. |
+| `sealed` | text | no | The account number and the holder's ID number, encrypted: `v1:` and the base64 of a 12-byte nonce and the AES-256-GCM ciphertext, bound to `owner_kind:owner_id`. |
+| `updated_by` | varchar(254) | yes | The operator, or `merchant:<id>` when the merchant changed it. |
+| `created_at`, `updated_at` | timestamptz | no | |
+
+- `one_bank_account_per_owner` (unique `(owner_kind, owner_id)`); `bank_account_owner_valid`,
+  `bank_account_type_valid`, `bank_account_holder_id_type_valid`.
+- The key is `ZYRCLE_BANK_KEY`, from the environment, never in the database
+  ([section 8](#8-data-that-must-never-be-stored)). Approving a request opens the account and
+  seals it again to the merchant or host it became; rejecting deletes it.
+
+**Written by:** `store`, `move` in [`bank_vault.py`][bank-vault], from
+[`role_requests.py`][role-requests] (requests, approvals, the console's edit, the merchant's own
+change). **Read by:** the console's views (never the number), `reveal` (the whole account,
+recorded in `bank_reveal`), [`host_payouts.py`][host-payouts].
+
+#### `bank_reveal`
+
+Who saw a whole account number, and when: `id`, `bank_account_id` (FK → `bank_account.id`, deleted
+with it), `revealed_by` (the operator), `created_at`. Index `ix_bank_reveal_bank_account_id`.
+Written by `reveal` in [`bank_vault.py`][bank-vault].
+
+#### `host_payout`
+
+An institution's share paid in pesos: the custody key redeemed the ZYR owed to it, and the
+operator transfers the pesos. Its id, hashed, is the Treasury's reference (`host_payout_ref` in
+[`chain.py`][chain]).
+
+| Column | Type | Null | Meaning |
+|---|---|---|---|
+| `id` | uuid | no | Primary key. |
+| `host_id` | uuid | no | FK → `host.id`. |
+| `amount_cop` | bigint | no | What was owed when it started: the host parts paid to the custody address, minus the payouts settled or pending. |
+| `status` | varchar(16) | no | `pending`, `settled` or `refunded`. See [section 4.9](#49-other-status-columns). |
+| `request_tx` | varchar(66) | no | The custody key's `redeem`. |
+| `decision_tx` | varchar(66) | yes | `settleRedemption` or `refundRedemption`. |
+| `bank_ref` | varchar(100) | yes | The transfer's reference. |
+| `created_by`, `decided_by` | varchar(254) | no, yes | The operators who started and decided it. |
+| `created_at`, `updated_at` | timestamptz | no | |
+
+- `host_payout_status_valid`, `host_payout_amount_positive`.
+- `one_host_payout_pending`: unique `(host_id)` while pending, so what is owed is never redeemed
+  twice.
+- `ix_host_payout_host_id`.
+
+**Written by:** `start_payout`, `settle_payout` and `refund_payout` in
+[`host_payouts.py`][host-payouts]. **Read by:** `owed_cop` in the same module.
+
 ### 3.8 `alembic_version`
 
 Alembic's own bookkeeping table. One row, `version_num varchar(32)`, holds the current revision
-(`0020`).
+(`0021`).
 
 ## 4. State machines
 
@@ -1896,6 +1996,9 @@ stateDiagram-v2
   but a `draft` is refused ([`center_portal.py`][center-portal]).
 - `monthly_report.status`: `waiting → sent` or `waiting → failed` by the `MonthlyReportWorker`;
   `empty` at creation when the host recovered nothing ([`monthly_reports.py`][monthly-reports]).
+- `role_request.status`: `pending → approved` or `pending → rejected`, by an operator, once.
+- `host_payout.status`: `pending` (redeemed) `→ settled` (transferred) or `→ refunded` (back to
+  the custody key, owed again), by an operator ([`host_payouts.py`][host-payouts]).
 - `bank_line.matched_kind`: null until an operator matches the movement, then `sale` or
   `redemption`, once.
 
@@ -1986,6 +2089,7 @@ Until a worker runs, its rows stay `pending`.
 | A device drives at most one container | `container_device_id_key` |
 | Unique identities | Unique `resident.address`, `resident.owner_address`, `resident.email`, `operator.email`, `center_user.email`, `bag.code`, `collection_center.name` |
 | A center's purchase becomes at most one sale, for a positive total | `center_purchase_sale_id_key`, `center_purchase_total_positive` |
+| One pending request per account or email and kind; one bank account per owner; one payout in flight per institution | `one_pending_request_per_account`, `one_pending_request_per_email`, `one_bank_account_per_owner`, `one_host_payout_pending` |
 | Enqueueing a notification or an email is idempotent | Unique `dedupe_key` |
 | Status, state, kind, role, party and purpose values | `*_valid` CHECK constraints |
 | Positive amounts | `payout_amount_positive`, `sale_total_positive`, `sale_line_amount_positive`, `sale_line_buyer_g_positive`, `bag_grams_not_negative`, `payment_request_amount_positive`, `redemption_request_amount_positive` |
@@ -2046,11 +2150,13 @@ Until a worker runs, its rows stay `pending`.
 | [`0018`][m0018] | 2026-11-27 | `host.monthly_report`, `report_emails`, `monthly_goal_kg`; `site.monthly_goal_kg`; `email_message.attachments`; `monthly_report`. | [ADR 0046][adr-0046] |
 | [`0019`][m0019] | 2026-11-29 | `center_user`, `center_purchase` (`center_purchase_center_idx`, unique `sale_id`); `operator_code.audience` (default `operator`, CHECK `operator_code_audience_valid`) and `operator_code_lookup_idx` rebuilt on `(audience, email, created_at)`; `ticket_scan_status_valid` allows `kept`. | [ADR 0048][adr-0048] |
 | [`0020`][m0020] | 2026-11-29 | `operator_code_audience_valid` allows `resident`. | [ADR 0050][adr-0050] |
+| [`0021`][m0021] | 2026-11-30 | `role_request`, `bank_account`, `bank_reveal`, `host_payout`; `host.payout_mode` (existing hosts `account`, new ones `transfer`); `payment_request.total_cop`. | [ADR 0052][adr-0052] |
 
 In production, `0005` to `0009` went out with block 1 of v1 (2026-11-22), `0010` to `0013` with
 block 2 and `0014` to `0016` with block 3 (both 2026-11-23) ([history](history.md)). `0017`
 (block 4, M18 and M19) went out on 2026-11-26, `0018` (block 4, M20) on 2026-11-27, and `0019`
-(the center portal) and `0020` (web sign-in) on 2026-11-29. Production is at `0020`. The dates in
+(the center portal) and `0020` (web sign-in) on 2026-11-29. Production is at `0020`; `0021` is not
+in production yet. The dates in
 the table are the `Create Date` lines of the migration files. Every migration has a downgrade.
 Downgrades drop the tables and columns their upgrade added, so the data in them is lost.
 
@@ -2134,16 +2240,17 @@ Downgrades drop the tables and columns their upgrade added, so the data in them 
    case that used to escape this; it is fixed.
 3. **Private keys.** No column holds a private key or a seed phrase. The database holds only public
    material: addresses, device public keys and transaction hashes.
-   - The Treasury oracle, operator and guardian keys are files on the server
-     ([ADR 0022][adr-0022]). Settings name them (`oracle_key_file`, `operator_key_file`,
-     `guardian_key_file`) and [`main.py`][main] loads them into memory at startup.
+   - The Treasury oracle, operator, guardian and custody keys are files on the server
+     ([ADR 0022][adr-0022], [ADR 0052][adr-0052]). Settings name them (`oracle_key_file`,
+     `operator_key_file`, `guardian_key_file`, `custody_key_file`) and [`main.py`][main] loads
+     them into memory at startup.
    - The chain's admin powers belong to a 2-of-3 Safe whose owners' keys are not on the server
      ([ADR 0040][adr-0040]). The database holds nothing about it.
    - Participants' phone keys stay on the phone ([ADR 0006][adr-0006]).
    - Device signing keys stay on the device.
 4. **Secrets and tokens.** `jwt_secret`, `operator_token`, the Resend API key, the Expo access
-   token, the Pinata JWT, the Anthropic API key, the MQTT password and the Sentry DSN come from
-   environment settings. JWTs are not stored. A participant's key session ends when
+   token, the Pinata JWT, the Anthropic API key, the MQTT password, the bank key and the Sentry
+   DSN come from environment settings. JWTs are not stored. A participant's key session ends when
    `resident.owner_address` no longer matches the token's key, and an email session when
    `resident.email` changes (the token carries only a keyed fingerprint of it); an operator's
    ends when `operator.active` is false; a center staff member's when `center_user.active` or
@@ -2154,8 +2261,13 @@ Sensitive data that is stored on purpose, and needs care:
 - **Email addresses:** `resident.email`, `email_code.email` (including addresses with no account),
   `email_message.to` (kept after sending), `operator.email`, `operator_code.email` (including
   addresses with no account: anyone can ask for a web sign-in code), `host.report_emails`
-  (contacts outside Zyrcle), `center_user.email`, `center_purchase.submitted_by` and
-  `ticket_scan.created_by`.
+  (contacts outside Zyrcle), `center_user.email`, `center_purchase.submitted_by`,
+  `ticket_scan.created_by` and `role_request.email`.
+- **Phone numbers:** `role_request.phone`, given to be contacted about the request.
+- **Bank accounts** ([ADR 0052][adr-0052]): the bank, kind, holder's name and last four digits in clear in
+  `bank_account`; the account number and the holder's ID number only sealed, in `bank_account.sealed`,
+  with `ZYRCLE_BANK_KEY`, which is never stored here. A dump carries them sealed. Each whole view
+  is recorded in `bank_reveal`.
 - **Device access codes in plaintext:** `device.current_code` and `device.previous_code`. The
   server must compare them, and each lives at most 60 seconds. Public views must never return them.
   Only the demo routes in [`demo.py`][demo], mounted only in demo mode, show the live QR.
@@ -2222,6 +2334,9 @@ Found on 2026-11-22 by comparing the code with its comments, docstrings and ADRs
 [center-portal]: ../apps/api/src/zyrcle_api/center_portal.py
 [resident-login]: ../apps/api/src/zyrcle_api/resident_login.py
 [welcome]: ../apps/api/src/zyrcle_api/welcome.py
+[role-requests]: ../apps/api/src/zyrcle_api/role_requests.py
+[bank-vault]: ../apps/api/src/zyrcle_api/bank_vault.py
+[host-payouts]: ../apps/api/src/zyrcle_api/host_payouts.py
 [fill]: ../apps/api/src/zyrcle_api/fill.py
 [participant]: ../apps/api/src/zyrcle_api/participant.py
 [payments]: ../apps/api/src/zyrcle_api/payments.py
@@ -2257,6 +2372,7 @@ Found on 2026-11-22 by comparing the code with its comments, docstrings and ADRs
 [m0018]: ../apps/api/migrations/versions/0018_monthly_reports_and_goals.py
 [m0019]: ../apps/api/migrations/versions/0019_center_portal.py
 [m0020]: ../apps/api/migrations/versions/0020_resident_email_sign_in.py
+[m0021]: ../apps/api/migrations/versions/0021_requests_bank_accounts_and_payouts.py
 [adr-0002]: adr/0002-own-avalanche-l1.md
 [adr-0003]: adr/0003-advance-and-settlement.md
 [adr-0005]: adr/0005-device-link-mqtt.md
@@ -2285,3 +2401,4 @@ Found on 2026-11-22 by comparing the code with its comments, docstrings and ADRs
 [adr-0048]: adr/0048-center-portal.md
 [adr-0050]: adr/0050-participants-sign-in-on-the-web-with-an-emailed-code.md
 [adr-0051]: adr/0051-everyone-finds-their-part.md
+[adr-0052]: adr/0052-asking-for-a-part.md

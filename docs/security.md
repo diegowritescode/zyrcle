@@ -17,7 +17,9 @@ production are [ADR 0022](adr/0022-keys-secrets-and-production-changes.md).
 | A participant's web session | Seeing someone's balance and history, spending their ZYR | Signing in on the web takes an emailed code (or the participant's own MetaMask or Core, which hold the key and sign in as a phone does); a session opened with a code can look and deposit but is refused (`403 needs_phone`) on every route that moves money or changes the account, which still need the account's key, and it ends when the account's email changes (ADR 0050) |
 | A collection center's portal | Registering a purchase for bags it did not buy, seeing other centers' data | Named staff accounts with email codes in their own audience, sessions checked on every request; a purchase is only a draft until an operator accepts it, only bags of the sites that sell to that center are offered, and Zyrcle's weight is never shown, so the center's scale stays an independent check (ADR 0048) |
 | ZyrcleChain's admin powers | Minting outside the backing rule, changing fees, deployers, validators, contract roles and the guardian | A 2-of-3 Safe holds all eight since 2026-11-23; its owners are Diego's Core wallet, his phone's MetaMask and a paper key; each proposal carries a plain description and the Safe's hash, and the signing page, the command line and the Safe itself check every signature (ADR 0040) |
-| The backend's keys (oracle, operator, guardian) | Paying advances, recording fake sales, starting recoveries | Least power each: advances capped per deposit and per resident per day, sales tied to evidence and the bank match, recoveries wait 48 hours; the Safe can pause the Treasury, revoke a role or replace the guardian; the health report watches their gas (ADR 0007, 0010, 0013, 0040) |
+| Bank accounts of merchants and institutions | Where Zyrcle sends pesos, and the holders' ID numbers | The number and the ID are sealed with AES-256-GCM under `ZYRCLE_BANK_KEY`, which lives only in the server's environment and the offline inventory; each sealed value is bound to its owner, so it does not open in another row; the console shows the last four digits, and each whole view is recorded with who and when; an account given with a rejected request is deleted (ADR 0052) |
+| Requests for a part | Getting a role, or flooding admins' inboxes | A person approves each one, and approving only gives what an operator could give by hand; one pending request per account or email and kind; the public form is limited like the emailed codes, and admins get at most one notice an hour (ADR 0052) |
+| The backend's keys (oracle, operator, guardian, custody) | Paying advances, recording fake sales, starting recoveries | Least power each: advances capped per deposit and per resident per day, sales tied to evidence and the bank match, recoveries wait 48 hours; the Safe can pause the Treasury, revoke a role or replace the guardian; the health report watches their gas; the custody key holds only what is owed to institutions, and paying it out still needs the operator key to settle (ADR 0007, 0010, 0013, 0040, 0052) |
 | Backups | The whole database; with the keys bundle, every key on the server | Dumps are `0600` files in a `0700` folder; off-site copies are encrypted with `age` before they leave, the private key only with Diego, and the bucket's lock keeps a stolen token from deleting them (ADR 0028, 0034) |
 | The API's capacity | Flooding emailed codes, sign-ins or writes | Rate limits per IP and per account in the API (ADR 0035), and Traefik's per-router limit |
 
@@ -54,8 +56,11 @@ cd chain && ../.slither/bin/slither . --filter-paths "test|lib|dependencies" --e
 - The recovery guardian has its own key since 2026-11-29 (runbook 9.13 of
   [infrastructure.md](infrastructure.md), ADR 0028, 0040): a leaked oracle key can no longer start
   recoveries, and a leaked guardian key cannot pay advances.
-- The oracle, operator and guardian keys are hot: files on the VPS, mounted into the API. Whoever
-  controls the server can use them within the limits above.
+- The oracle, operator, guardian and custody keys are hot: files on the VPS, mounted into the API.
+  Whoever controls the server can use them within the limits above. The custody key holds what is
+  owed to institutions paid in pesos until it is paid out (ADR 0052).
+- Whoever controls the server also has the bank key, and can open the stored bank accounts. The
+  key keeps them out of database dumps and their copies, not away from the running server.
 - The shared operator token (`ZYRCLE_OPERATOR_TOKEN`) acts as an admin on every operator route,
   for scripts and the first admin; leaking it is as serious as an admin's mailbox (ADR 0014,
   runbook 9.5 of [infrastructure.md](infrastructure.md)).

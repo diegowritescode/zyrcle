@@ -23,7 +23,9 @@ Spanish.
 - [Paying a campus merchant](#paying-a-campus-merchant)
 - [Lost-phone recovery](#lost-phone-recovery)
 - [Signing a Safe proposal](#signing-a-safe-proposal)
+- [Asking for a part](#asking-for-a-part)
 - [Welcome when someone gets a part](#welcome-when-someone-gets-a-part)
+- [An institution paid in pesos](#an-institution-paid-in-pesos)
 - [Push notifications](#push-notifications)
 - [The money](#the-money)
 
@@ -429,12 +431,13 @@ sequenceDiagram
     R->>A: deploy the account first if needed (factory)
     R->>A: executeSigned(calls, deadline, signature)
     A->>A: check owner signature and nonce, transfer ZYR to the merchant
-    API-->>M: push "Recibiste"
+    API-->>M: push "Recibiste" (and "Faltan N" when paid in part)
     Note over M,T: later, to get pesos
     M->>API: redeem X (signed Execute calling Treasury.redeem)
     R->>A: executeSigned
     A->>T: redeem(ref) with X ZYR: pending
     actor Op as Operator
+    Op->>API: reveal the merchant's bank account (recorded)
     Op->>Op: transfers X pesos to the merchant's bank
     Op->>API: settle {bank_ref}, typed or from a statement match
     API->>T: settleRedemption(ref) with the operator key: backing -X, X retired
@@ -512,6 +515,47 @@ sequenceDiagram
 
 Either owner may sign first, on the page or on the command line.
 
+**Paying part in ZYR** (ADR 0052). When the participant's balance is short, the app asks for an
+intent with `amount_cop` = what the balance covers, and sends the same amount with the signature.
+The charge keeps its price in `total_cop`; `amount_cop` becomes what moved in ZYR. The participant
+pays the rest to the merchant in cash or by Nequi, outside Zyrcle, and both screens show it.
+
+## Asking for a part
+
+ADR 0052. Collectors and merchants ask from the app, signed in with the phone's key; institutions
+and collection centers from the web, with no account.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor P as Person
+    participant App as App or web form
+    participant API
+    participant M as email_message outbox
+    actor Op as Operator
+    participant Console
+    P->>App: first screen after signing up (or Cuenta): Recolectar / Tengo una tienda
+    App->>API: GET /v1/requests/options (campuses; does the server take bank accounts?)
+    App->>API: POST /v1/me/requests (app) or POST /v1/requests (web)
+    API->>API: one pending per account or email and kind; the bank account sealed
+    API->>M: request_new to every admin (once an hour); request_received to a web contact
+    Op->>Console: Solicitudes
+    Console->>API: GET /v1/operator/requests
+    alt approve, with corrections
+        Console->>API: POST /v1/operator/requests/{id}/approve
+        API->>API: grant the part (collector, merchant, host, center + portal account)
+        API->>API: move the bank account to the merchant or host, sealed to its new owner
+        API->>M: the welcome of ADR 0051
+    else reject, with a note
+        Console->>API: POST /v1/operator/requests/{id}/reject {note}
+        API->>M: request_rejected, with the note (and a push for app users)
+        API->>API: delete the bank account given with it
+    end
+```
+
+The first screen of the app shows once per phone. It never gives a part: choosing to collect or
+to sell opens the request form.
+
 ## Welcome when someone gets a part
 
 ADR 0051. The same outboxes as every other email and push, written in the transaction that grants
@@ -546,13 +590,44 @@ granted again the same day is welcomed once. Without a Resend key (or log-only m
 written; a collector or merchant whose app registered for push still gets the push
 (`notified: ["push"]`), and everyone else gets `[]`.
 
+## An institution paid in pesos
+
+ADR 0052. A host with `payout_mode = transfer` has its share of each sale paid on chain to the
+custody key, the same `payHost` as any host. The payout reuses the merchants' redemption: the
+Treasury contract does not change.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Op as Operator
+    participant API
+    participant C as Custody key
+    participant T as Treasury
+    participant B as Operator's bank
+    Note over API,T: each sale: payHost(institution's part) to the custody address
+    Op->>API: GET /v1/operator/hosts/{id}/payouts
+    API-->>Op: owed = host parts paid to custody - payouts settled or pending
+    Op->>API: POST /v1/operator/hosts/{id}/payouts
+    C->>T: redeem(ref) with the ZYR owed: pending
+    Op->>API: reveal the institution's bank account (recorded)
+    Op->>B: transfer the pesos
+    Op->>API: POST /v1/operator/host-payouts/{id}/settle {bank_ref}
+    API->>T: settleRedemption(ref) with the operator key: backing -X, X retired
+    API-->>Op: host_payout email to the institution's report addresses
+```
+
+If the transfer cannot be made, `refund` gives the ZYR back to the custody key and they are owed
+again. Without the custody key, transfer-paid shares wait, as a share without an address always
+did. An institution paid at an account (`payout_mode = account`, its campus store's, for
+example) gets its share there in ZYR, and spends or redeems it like any merchant.
+
 ## Push notifications
 
 ADR 0008.
 
 ```mermaid
 flowchart LR
-    E[Event in a DB transaction: payout confirmed, review and its verdict, material sold, settlement, recovery, payment received, redemption, container filling up, role granted] --> O[(notification outbox)]
+    E[Event in a DB transaction: payout confirmed, review and its verdict, material sold, settlement, recovery, payment received, redemption, container filling up, role granted, request rejected] --> O[(notification outbox)]
     O --> W[Notification worker]
     W -->|batch of 100| X[Expo push service]
     X --> F[Firebase / APNs] --> Ph[Phone]
@@ -575,7 +650,8 @@ flowchart LR
     B -->|mint| H[Host part]
     Adv & Set --> Acc[Participant smart accounts]
     Col --> CA[Collector account]
-    H --> HA[Host address]
+    H --> HA[Host address, or the custody key for institutions paid in pesos]
+    HA -->|custody: redeem, then the operator transfers| T3[Treasury: ZYR retired, backing lowered]
     Acc -->|pay with a QR| M[Campus merchants]
     M -->|redeem| T2[Treasury: ZYR retired, backing lowered when the pesos are paid]
 ```

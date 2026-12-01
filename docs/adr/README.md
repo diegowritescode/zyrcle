@@ -77,6 +77,7 @@ code format. If a number in the code changes how money, weight or trust is handl
 | [0049](0049-new-landing-and-brand.md) | A new landing at the root, and a new mark and type across the platform | accepted 2026-11-29 | Diego asked for the landing, the logo and the type and chose them; Claude designed them; Diego confirmed it |
 | [0050](0050-participants-sign-in-on-the-web-with-an-emailed-code.md) | Participants sign in on the web with an emailed code; the key stays the account's owner | accepted 2026-11-29 | Diego chose the emailed code; Claude designed the rules; Diego confirmed it |
 | [0051](0051-everyone-finds-their-part.md) | Everyone finds their part: welcome emails by role, a guide, a bar per person, the app on GitHub | accepted 2026-11-30 | Diego raised it and chose Resend and GitHub releases; Claude designed it; Diego confirmed it |
+| [0052](0052-asking-for-a-part.md) | Asking for a part: requests, a first screen, bank accounts kept encrypted, institutions paid in pesos, paying part in ZYR | proposed 2026-11-30 | Diego raised it, added the first screen and decided bank accounts, payouts and the hybrid payment; Claude designed it |
 
 Records 0016 to 0024 describe decisions taken before this log existed. They were written on
 2026-11-22 from the code, the commit history and the conversations, and keep the date each decision

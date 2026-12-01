@@ -464,7 +464,7 @@ has none). Unknown variables are ignored. "Default" means the column is not set 
 | `ZYRCLE_SENTRY_DSN` | none | `${SENTRY_DSN_API:-}` | no | Sentry DSN of the API's project. Empty: no error reports ([ADR 0033](adr/0033-error-reports-and-uptime.md)). `ZYRCLE_SENTRY_ENVIRONMENT` (`production`) and `ZYRCLE_SENTRY_TRACES_SAMPLE_RATE` (`0.0`) keep their defaults. |
 | `ZYRCLE_RELEASE` | none | `${ZYRCLE_API_TAG:-}` | no | The deployed commit, named in error reports. |
 | `ZYRCLE_DOCS_ENABLED` | `true` | `"false"` | no | Interactive API docs (`/docs`, `/redoc`, `/openapi.json`) ([ADR 0028](adr/0028-pilot-readiness.md)). |
-| `ZYRCLE_PRIVACY_VERSION`, `ZYRCLE_REQUIRE_CONSENT` | `2026-11-22`, `false` | default | no | The data-processing policy in force, and whether depositing requires having accepted it. Off until the pilot (ADR 0028). |
+| `ZYRCLE_PRIVACY_VERSION`, `ZYRCLE_REQUIRE_CONSENT` | `2026-11-30` (requests and bank accounts added, [ADR 0052](adr/0052-asking-for-a-part.md)), `false` | default | no | The data-processing policy in force, and whether depositing requires having accepted it. Off until the pilot (ADR 0028). |
 | `ZYRCLE_ALERT_INTERVAL_S` (600), `_ALERT_GAS_MIN_ZYR` (1.0), `_ALERT_AVAILABLE_MIN_COP` (100000), `_ALERT_STUCK_AFTER_MIN` (30), `_ALERT_CHAIN_STALE_MIN` (10) | as listed | default | no | Health report thresholds and how often the alert worker checks (runbook 9.11). |
 | `ZYRCLE_CHAIN_HEALTH_URL` | none | `http://zyrcle-l1-node-1:9650/ext/health` | no | The validator node's health endpoint, checked by the health report ([ADR 0028, amendment](adr/0028-pilot-readiness.md#amendments)). Unset: not checked. |
 | `ZYRCLE_OPERATOR_KEY_FILE` | none | `/run/secrets/operator.key` | the file is | Path to the hex private key with the Treasury's OPERATOR_ROLE. Without it, confirmed sales wait. |
@@ -481,6 +481,8 @@ has none). Unknown variables are ignored. "Default" means the column is not set 
 | `ZYRCLE_PUSH_RECEIPT_DELAY_S` | `900` | default | no | When to ask Expo for delivery receipts (15 min). |
 | `ZYRCLE_ACCOUNT_FACTORY_ADDRESS` | none | `${ACCOUNT_FACTORY:-}` | no | AccountFactory address. Empty turns smart accounts and recovery off ([ADR 0010](adr/0010-smart-accounts-and-recovery.md)). |
 | `ZYRCLE_GUARDIAN_KEY_FILE` | none, falls back to the oracle key | `/run/secrets/guardian.key`, from `GUARDIAN_KEY_PATH` | the file is | The AccountFactory guardian: starts and cancels recoveries, relays signed payments. Since 2026-11-29 `GUARDIAN_KEY_PATH` points at the guardian's own key (runbook 9.13, [ADR 0040](adr/0040-keys-guardian-and-multisig.md)). |
+| `ZYRCLE_CUSTODY_KEY_FILE` | none | `/run/secrets/custody.key` when `CUSTODY_KEY_PATH` is set, else empty | the file is | The custody key: holds the shares of institutions paid in pesos until the operator pays them out ([ADR 0052](adr/0052-asking-for-a-part.md), runbook 9.16). Empty: those shares wait. |
+| `ZYRCLE_BANK_KEY` | none | `${BANK_KEY:-}` | yes | 32 random bytes in base64 that seal merchants' and institutions' bank accounts (AES-256-GCM, [ADR 0052](adr/0052-asking-for-a-part.md), runbook 9.16). The API refuses to start with a malformed one. Empty: nobody is asked for a bank account. |
 | `ZYRCLE_RECOVERY_INTERVAL_S` | `5.0` | default | no | Recovery worker interval. |
 | `ZYRCLE_RESEND_API_KEY` | none | `${RESEND_API_KEY:-}` | yes | Resend key. Without it, no email: no codes, no recovery, no operator sign-in. |
 | `ZYRCLE_RESEND_API_URL` | `https://api.resend.com` | default | no | Resend API base URL. |
@@ -520,6 +522,8 @@ by hand.
 | `ORACLE_KEY_PATH` | `$HOME/.avalanche-cli/key/zyrcle-oracle.pk` (set by `deploy.sh`) | path only | Host file mounted as the oracle key. |
 | `OPERATOR_KEY_PATH` | `$HOME/.avalanche-cli/key/zyrcle-operator.pk` (set by `deploy.sh`) | path only | Host file mounted as the operator key ([ADR 0013](adr/0013-sale-and-settlement.md)). |
 | `GUARDIAN_KEY_PATH` | the oracle key's path, set by `deploy.sh` on the first run or added if missing; production points at `zyrcle-guardian.pk` since 2026-11-29 (runbook 9.13) | path only | Host file mounted as the guardian key ([ADR 0040](adr/0040-keys-guardian-and-multisig.md), runbook 9.13). |
+| `CUSTODY_KEY_PATH` | commented out | path only | Optional; host file mounted as the custody key ([ADR 0052](adr/0052-asking-for-a-part.md), runbook 9.16). Unset, compose mounts `/dev/null` and the API leaves the custody off. |
+| `BANK_KEY` | commented out | yes | Optional; the bank key ([ADR 0052](adr/0052-asking-for-a-part.md), runbook 9.16). Diego places it and keeps a copy offline: losing it makes the stored bank accounts unreadable. |
 | `DEPLOY_UID`, `DEPLOY_GID` | `id -u`, `id -g` of the deploy user | no | User for `api` and `mosquitto`. |
 | `POSTGRES_PASSWORD` | `token_urlsafe(32)` | yes | Database password. |
 | `JWT_SECRET` | `token_urlsafe(48)` | yes | `ZYRCLE_JWT_SECRET`. |
@@ -608,6 +612,7 @@ This section lists names and locations only. The repository holds no secret valu
 | Treasury operator | `~/.avalanche-cli/key/zyrcle-operator.pk`, mounted into `api` at `/run/secrets/operator.key` | `0x528815e03Aa80b045B32840f3e26B394D0838d0d` | `OPERATOR_ROLE`: `recordSeedCapital`, `recordSale`, `setAdvanceLimits`. The backend uses it only after a named operator confirms the bank match ([ADR 0013](adr/0013-sale-and-settlement.md)). | The holder can record fake sales or seed capital and back new ZYR with them. The Safe can revoke the role with one proposal (runbook 9.4); every sale carries its evidence hash, and the bank reconciliation would not match (ADR 0013). It can also raise the advance limits (`setAdvanceLimits` in [Treasury.sol](../chain/src/Treasury.sol)). |
 | Treasury oracle | `~/.avalanche-cli/key/zyrcle-oracle.pk`, mounted into `api` at `/run/secrets/oracle.key` | `0xd3cBCecC587Bd5f9504bFdea1D3B7e198E66ca50` (`TREASURY_ORACLE`) | `ORACLE_ROLE`: `payAdvance`, `settleResidents`, `payCollector`, `payHost`. It was also the AccountFactory guardian until 2026-11-29, and stays on the ContractDeployerAllowList. | It can pay at most the daily cap per resident address until the Safe pauses the Treasury; it cannot raise `backing` ([ADR 0007](adr/0007-on-chain-treasury.md)). |
 | AccountFactory guardian | `~/.avalanche-cli/key/zyrcle-guardian.pk`, mounted into `api` at `/run/secrets/guardian.key` through `GUARDIAN_KEY_PATH`; a copy in Diego's offline inventory | `0xd77a2CD08c91E04A3CdFb19B6A76Fca288CA75C7` (`ACCOUNT_GUARDIAN`) | Starts and cancels recoveries and relays signed payments ([ADR 0010](adr/0010-smart-accounts-and-recovery.md), 0029). On the ContractDeployerAllowList so it can deploy accounts. Its own key since 2026-11-29 (runbook 9.13, [ADR 0040](adr/0040-keys-guardian-and-multisig.md)). | It can start a recovery on any account, which takes effect after 48 hours unless the owner cancels. The Safe can replace it with one proposal. |
+| Custody key (not created yet) | `~/.avalanche-cli/key/zyrcle-custody.pk` once runbook 9.16 runs, mounted into `api` at `/run/secrets/custody.key` through `CUSTODY_KEY_PATH`; a copy in Diego's offline inventory | none yet | No role. It receives, through `payHost`, the shares of institutions paid in pesos, and hands what is owed to one of them to the Treasury's `redeem` when the operator pays it out ([ADR 0052](adr/0052-asking-for-a-part.md)). | The holder can redeem what is owed to institutions; the pesos are still paid only by the operator's transfer, and `refundRedemption` would send them back to the leaked key. Pay out what is owed, then point new shares at a fresh key. |
 | Validator identity | Docker volume `zyrcle-l1_node-data` (`/data` in the node) | `NodeID-LEXURXpvabdwVCyUZeTUKLFPf2won5DXp` | Staking key, TLS certificate and BLS signer of the validator. | Losing it gives a new NodeID that is no longer the validator ([infra/l1/node/compose.yml](../infra/l1/node/compose.yml)). The repository does not discuss a leak. |
 | Simulated container keys | Docker volume `zyrcle_sim-keys`, files `ctr-000N.pem` | none | Sign each simulated container's messages ([device-protocol.md](device-protocol.md)). | The holder can forge that container's readings, and so deposits and advances. Deleting the volume makes new keys; the next `deploy.sh` registers them (`demo seed` updates changed public keys). |
 
@@ -1400,6 +1405,7 @@ from Core on the ZyrcleChain network (chain id `20261121`, RPC
 | Oracle | `0xd3cBCecC587Bd5f9504bFdea1D3B7e198E66ca50` |
 | Guardian | `0xd77a2CD08c91E04A3CdFb19B6A76Fca288CA75C7` |
 | Operator | `0x528815e03Aa80b045B32840f3e26B394D0838d0d` |
+| Custody (once runbook 9.16 runs) | printed by `keys new` |
 
 The balances, from the VPS:
 
@@ -1533,6 +1539,38 @@ whose asset is always `zyrcle.apk`. The guide, the web's bar and the welcome ema
 3. Check the link serves it: `curl -sIL <the link> | grep -i content-length` matches the file.
 4. A bad release is withdrawn by deleting it (`gh release delete android-<n> --cleanup-tag`): the
    link then serves the previous one. Phones that installed it keep it until the next release.
+
+### 9.16 Turn on bank accounts and institutions' payouts
+
+[ADR 0052](adr/0052-asking-for-a-part.md). Both are off until Diego places their secrets; the API runs without them, asks nobody
+for a bank account, and lets the shares of institutions paid in pesos wait. Each step needs
+Diego's approval ([ADR 0022](adr/0022-keys-secrets-and-production-changes.md)).
+
+1. **The bank key.** On the VPS, Diego makes 32 random bytes and writes them into `deploy/.env`
+   without printing them anywhere else:
+   ```bash
+   cd ~/apps/zyrcle/deploy
+   printf 'BANK_KEY=%s\n' "$(openssl rand -base64 32)" >> .env
+   ```
+   He copies the line into the offline inventory. Losing it makes every stored bank account
+   unreadable; the weekly keys bundle carries `deploy/.env`, encrypted
+   ([ADR 0034](adr/0034-encrypted-off-site-backups.md)).
+2. **The custody key.** Create it on the VPS; it prints only the address:
+   ```bash
+   W=infra/l1/scripts/zyrcle-api-docker.sh
+   $W keys new --out /keys/zyrcle-custody.pk
+   echo "CUSTODY_KEY_PATH=$HOME/.avalanche-cli/key/zyrcle-custody.pk" >> deploy/.env
+   ```
+   Add it to the offline inventory. Give it a small gas float from Diego's Core wallet, like the
+   other hot keys (runbook 9.12): it pays the gas of each payout's `redeem`.
+3. **Restart the API** with the current images (`deploy/deploy.sh <api-sha> <web-sha>`). It
+   refuses to start with a malformed bank key.
+4. **Check.** `GET /v1/requests/options` answers `"bank": true`; the console's health report lists
+   the custody key's gas; a host's payouts panel says the custody key is configured.
+
+Paying an institution, from then on: Sedes → the institution → "Pagar ahora" redeems what is
+owed from the custody key; reveal its bank account (recorded), transfer the pesos, and enter the
+reference to settle. "Devolver" undoes a payout whose transfer cannot be made.
 
 ## 10. Known gaps and risks
 

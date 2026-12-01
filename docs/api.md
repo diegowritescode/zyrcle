@@ -20,6 +20,8 @@ The code is the source of truth. This file was written from the router modules
 [`report_routes.py`](../apps/api/src/zyrcle_api/report_routes.py),
 [`resident_login.py`](../apps/api/src/zyrcle_api/resident_login.py),
 [`center_portal.py`](../apps/api/src/zyrcle_api/center_portal.py),
+[`role_requests.py`](../apps/api/src/zyrcle_api/role_requests.py),
+[`host_payouts.py`](../apps/api/src/zyrcle_api/host_payouts.py),
 [`demo.py`](../apps/api/src/zyrcle_api/demo.py)), the services they call, and the tests in
 [`apps/api/tests`](../apps/api/tests). If you find a difference, the code wins: fix this file in the
 same commit ([ADR 0025](adr/0025-documentation-as-code.md)).
@@ -153,6 +155,10 @@ by hand):
 | `needs_phone` | 403 | An email session ([ADR 0050](adr/0050-participants-sign-in-on-the-web-with-an-emailed-code.md)) on a route that needs the account's key |
 | `email_unavailable` | 503 | `POST /v1/auth/email/code` on a server without email |
 | `signature_required` | 422 | `POST /v1/auth/email` for an email no account uses, without the browser key's SIWE proof; the code is not spent |
+| `has_part` | 409 | `POST /v1/me/requests` for a part the account already has ([ADR 0052](adr/0052-asking-for-a-part.md)) |
+| `request_pending` | 409 | A request of that kind is already pending for that account or email |
+| `bank_needed` | 422 | A store's request, or an institution paid by transfer, without its bank account while the server takes accounts |
+| `bank_not_taken` | 422 | A bank account sent to a server without the bank key |
 | `amount_mismatch` | 422 | Confirming a sale with a received amount different from the ticket total ([`sale_routes.py`](../apps/api/src/zyrcle_api/sale_routes.py)), by hand or by matching a bank movement; a bank debit that is not the redemption's amount |
 | `simulator` | the simulator's status (404, 409 or 422) | Demo routes only: the container simulator refused the request |
 
@@ -196,7 +202,7 @@ segundos e inténtalo de nuevo."
 
 | Class | Routes | Counted by | Per minute |
 |---|---|---|---|
-| Emailed codes | `POST /v1/me/email`, `/v1/me/email/verify`, `/v1/recovery/code`, `/v1/recovery`, `/v1/auth/email/code`, `/v1/auth/email`, `/v1/operator/login/code`, `/v1/operator/login`, `/v1/center/login/code`, `/v1/center/login` | IP address | 20 |
+| Emailed codes | `POST /v1/me/email`, `/v1/me/email/verify`, `/v1/recovery/code`, `/v1/recovery`, `/v1/auth/email/code`, `/v1/auth/email`, `/v1/operator/login/code`, `/v1/operator/login`, `/v1/center/login/code`, `/v1/center/login`, and the public request form `POST /v1/requests` ([ADR 0052](adr/0052-asking-for-a-part.md)) | IP address | 20 |
 | Phone sign-in | `POST /v1/auth/nonce`, `/v1/auth/verify` | IP address | 120 |
 | Writes | other `POST`, `PUT`, `PATCH`, `DELETE` | account (a token whose signature checks), else IP address | 120 |
 | Reads | other `GET` | account, else IP address | 600 |
@@ -473,8 +479,8 @@ query string: `/v1/sessions/{session_id}/live?token=<JWT>`. Section 4 covers the
 
 ## 3. Endpoint reference
 
-127 endpoints when demo mode is on: 126 HTTP operations and 1 WebSocket. Without demo mode, the 5
-`/v1/demo` routes are not mounted, which leaves 122. Each section opens with a table of all its
+144 endpoints when demo mode is on: 143 HTTP operations and 1 WebSocket. Without demo mode, the 5
+`/v1/demo` routes are not mounted, which leaves 139. Each section opens with a table of all its
 routes; the details follow. Success codes are 200 unless the table says otherwise.
 
 The "Session", "Collection", "Bag", "Booking", "Recovery" and "Sale" objects that several routes
@@ -582,6 +588,15 @@ Site ids are the old residence ids, so ids handed out earlier still work. Operat
 renamed outright in ADR 0011, because only Zyrcle's own tools call them.
 
 
+#### Requests for a part (public)
+
+[ADR 0052](adr/0052-asking-for-a-part.md). The forms for institutions and collection centers, and what every request form needs.
+
+| Method and path | Body | Returns |
+|---|---|---|
+| `GET /v1/requests/options` | | `{bank, hosts: [{id, name, sites: [{id, name}]}]}`: whether the server takes bank accounts, and where someone can collect or sell |
+| `POST /v1/requests` | `{kind: host or center, name, email, phone, org_name, host_kind?, campuses?, tax_id?, address?, payout_mode?, note?, bank?}`: `host_kind` is required for an institution; `bank` (as in the bank account routes) is required for an institution paid by `transfer` when the server takes accounts, and refused when it does not | 201, `{id, kind, status, note, created_at, reviewed_at}`. The contact gets a confirmation email, and every admin a notice (at most one an hour). 409 `request_pending` if that email already has a pending request of that kind; 422 `invalid_email`, `bank_needed`, `bank_not_taken` or a missing field. Limited like the emailed codes |
+
 #### Impact certificates (public)
 
 [ADR 0027](adr/0027-impact-certificates.md), [`impact_routes.py`](../apps/api/src/zyrcle_api/impact_routes.py).
@@ -632,13 +647,17 @@ key.
 | `DELETE /v1/recovery/{recovery_id}` | 200 | cancel a recovery (either side) | [0010](adr/0010-smart-accounts-and-recovery.md) |
 | `POST /v1/me/consent` | 200 | accept the data-processing policy in force (**email**) | [0028](adr/0028-pilot-readiness.md) |
 | `GET /v1/payments/{payment_id}` | 200 | a merchant's charge, after scanning its QR | [0029](adr/0029-closed-loop-payments.md) |
-| `POST /v1/payments/{payment_id}/intent` | 200 | the typed data to sign to pay it | [0029](adr/0029-closed-loop-payments.md) |
-| `POST /v1/payments/{payment_id}/pay` | 200 | pay it with that signature | [0029](adr/0029-closed-loop-payments.md) |
+| `POST /v1/payments/{payment_id}/intent` | 200 | the typed data to sign to pay it, or part of it | [0029](adr/0029-closed-loop-payments.md), [0052](adr/0052-asking-for-a-part.md) |
+| `POST /v1/payments/{payment_id}/pay` | 200 | pay it with that signature | [0029](adr/0029-closed-loop-payments.md), [0052](adr/0052-asking-for-a-part.md) |
 | `GET /v1/merchant` | 200 | merchants only: name, charges, redemptions | [0029](adr/0029-closed-loop-payments.md) |
 | `POST /v1/merchant/charges` | 201 | merchants only: charge with a QR | [0029](adr/0029-closed-loop-payments.md) |
 | `POST /v1/merchant/redemptions` | 201 | merchants only: start turning ZYR into pesos | [0029](adr/0029-closed-loop-payments.md) |
 | `POST /v1/merchant/redemptions/{redemption_id}/sign` | 200 | merchants only: sign that redemption | [0029](adr/0029-closed-loop-payments.md) |
 | `GET /v1/merchant/export` | 200 | merchants only: charges and redemptions for the bookkeeping, CSV or Excel | [0045](adr/0045-merchant-accounting-export.md) |
+| `GET /v1/merchant/bank` | 200 | merchants only: the account Zyrcle pays them at, last four digits | [0052](adr/0052-asking-for-a-part.md) |
+| `PUT /v1/merchant/bank` | 200 | merchants only: change that account | [0052](adr/0052-asking-for-a-part.md) |
+| `GET /v1/me/requests` | 200 | your requests for a part and their answers | [0052](adr/0052-asking-for-a-part.md) |
+| `POST /v1/me/requests` | 201 | ask to collect or to sell | [0052](adr/0052-asking-for-a-part.md) |
 
 #### Sign-in
 
@@ -877,11 +896,25 @@ The phone signs an EIP-712 `Execute` for its own smart account; the backend rela
 
 | Method and path | Body | Returns |
 |---|---|---|
-| `GET /v1/payments/{id}` | | The charge: merchant, `amount_cop`, `concept`, `status` (`open`, `paying`, `paid`, `failed`, `expired`), `qr`, `tx_hash` |
-| `POST /v1/payments/{id}/intent` | | The typed data to sign: domain `Zyrcle Account` v1 with the payer's account as verifying contract, one call sending the amount to the merchant, `nonce`, `deadline` (10 min). Numbers as strings. 409 if the charge is not open or the balance is short; 422 for a merchant's own charge |
-| `POST /v1/payments/{id}/pay` | `{signature, deadline, nonce}` | The charge, now `paying`. 403 if the signature is not from the payer's key; 409 if another payment of theirs is in flight |
+| `GET /v1/payments/{id}` | | The charge: merchant, `amount_cop` (what is paid in ZYR), `total_cop` (its price), `rest_cop` (what is paid to the merchant outside Zyrcle), `concept`, `status` (`open`, `paying`, `paid`, `failed`, `expired`), `qr`, `tx_hash` |
+| `POST /v1/payments/{id}/intent` | `{amount_cop?}`: pay only this much in ZYR, 1 to the charge's price | The typed data to sign: domain `Zyrcle Account` v1 with the payer's account as verifying contract, one call sending the amount (the whole charge, or `amount_cop`) to the merchant, `nonce`, `deadline` (10 min). Numbers as strings. 409 if the charge is not open or the balance is short; 422 for a merchant's own charge or an amount above the price |
+| `POST /v1/payments/{id}/pay` | `{signature, deadline, nonce, amount_cop?}`: the same `amount_cop` as the intent | The charge, now `paying`. With a part, `amount_cop` becomes that part and `total_cop` keeps the price. 403 if the signature is not from the payer's key (or was for another amount); 409 if another payment of theirs is in flight |
+
+**Paying part in ZYR** ([ADR 0052](adr/0052-asking-for-a-part.md)). When the balance does not cover the price, the payer pays what
+it covers and the rest to the merchant in cash or by Nequi; Zyrcle never handles that part. The
+merchant's notice says what is left (`Faltan N pesos por fuera de Zyrcle`).
 
 `GET /v1/me` also returns `merchant` (business name or null).
+
+#### Asking for a part (participants)
+
+[ADR 0052](adr/0052-asking-for-a-part.md). Needs the phone's key (an email session answers `403 needs_phone`): the part is given to
+this account.
+
+| Method and path | Body | Returns |
+|---|---|---|
+| `GET /v1/me/requests` | | Your last 10 requests, newest first: `{id, kind, status, note, created_at, reviewed_at}`; `note` says why one was rejected |
+| `POST /v1/me/requests` | `{kind: collector or merchant, name, phone, host_id?, store_name?, nit?, site_id?, place?, hours?, offer?, bank?}`: a store needs `store_name`, `nit` and `host_id`, and `bank` when the server takes accounts | 201, the request, `pending`. Every admin gets a notice. 409 `has_part` or `request_pending`; 404 unknown host; 422 a site of another host, a missing field, `bank_needed` or `bank_not_taken` |
 
 #### Merchants (participants with the role)
 
@@ -896,6 +929,8 @@ only on your own redemption (404 otherwise), and a second signature returns it u
 | `POST /v1/merchant/charges` | `{amount_cop, concept?}`: 1 to 1,000,000 pesos, a concept up to 120 characters | 201, the charge with its QR `zyrcle://p/<id>`, valid 10 minutes |
 | `POST /v1/merchant/redemptions` | `{amount_cop}`: 1 to 100,000,000 | 201, `{id, typed_data}`: an `Execute` that sends that ZYR to the Treasury's `redeem(ref)` |
 | `POST /v1/merchant/redemptions/{id}/sign` | `{signature, deadline, nonce}` | The redemption, `requested`; the relay worker puts it on chain (`pending`). 403 if the signature is not from this phone's key |
+| `GET /v1/merchant/bank` | | `{bank, account_type, holder_name, holder_id_type, last4, updated_at, updated_by}` or null; never the number |
+| `PUT /v1/merchant/bank` | `{bank, account_type, number, holder_name, holder_id_type, holder_id}` (below) | That view. `503 unavailable` without the server's bank key |
 | `GET /v1/merchant/export?start=&end=&format=` | | A file, `csv` (the default) or `xlsx`, with `Content-Disposition: attachment; filename="zyrcle-<merchant>-<start>-a-<end>.<format>"`: one row per paid charge (dated when paid) and per redemption whose ZYR left the account (`pending`, `settled`, `refunded`; dated when requested), with date, type, status, pesos, concept, reference, transaction, transfer date, bank reference, closing transaction, name and NIT. `start` and `end` are local days (`ZYRCLE_TIMEZONE`), both included, at most 366 days apart. Excel adds a header and totals; CSV is UTF-8 with a byte order mark. Text that starts like a formula is never one ([ADR 0045](adr/0045-merchant-accounting-export.md)). 403 for non-merchants; an inactive merchant still gets theirs. 422 for a backwards or too long range |
 
 ### 3.4 Collector
@@ -1027,7 +1062,7 @@ them are under `/v1/operator`.
 | `GET /v1/operator/me` | 200 | who you are | [0014](adr/0014-operator-accounts.md) |
 | `POST /v1/operator/hosts` | 201 | create a host | [0011](adr/0011-hosts-and-sites.md) |
 | `GET /v1/operator/hosts` | 200 | hosts with payout addresses | [0013](adr/0013-sale-and-settlement.md) |
-| `PATCH /v1/operator/hosts/{host_id}` | 200 | set a host's payout address | [0013](adr/0013-sale-and-settlement.md) |
+| `PATCH /v1/operator/hosts/{host_id}` | 200 | set how a host is paid: by transfer, or at an address | [0013](adr/0013-sale-and-settlement.md), [0052](adr/0052-asking-for-a-part.md) |
 | `POST /v1/operator/sites` | 201 | create a site | [0011](adr/0011-hosts-and-sites.md), [0009](adr/0009-time-slots.md) |
 | `GET /v1/operator/sites` | 200 | sites with schedules and host names | [0011](adr/0011-hosts-and-sites.md) |
 | `PUT /v1/operator/sites/{site_id}/schedule` | 200 | set hours and capacity | [0009](adr/0009-time-slots.md) |
@@ -1075,6 +1110,17 @@ them are under `/v1/operator`.
 | `PUT /v1/operator/hosts/{host_id}/reporting` | 200 | opt in or out of the monthly report, its emails, the host's goal | [0046](adr/0046-host-monthly-report-goals-and-rankings.md) |
 | `PUT /v1/operator/sites/{site_id}/goal` | 200 | a site's monthly goal | [0046](adr/0046-host-monthly-report-goals-and-rankings.md) |
 | `GET /v1/operator/hosts/{host_id}/greenmetric?year=` | 200 | the year's figures for UI GreenMetric, as Excel | [0046](adr/0046-host-monthly-report-goals-and-rankings.md) |
+| `GET /v1/operator/requests?status=` | 200 | requests for a part, pending first | [0052](adr/0052-asking-for-a-part.md) |
+| `GET /v1/operator/requests/pending-count` | 200 | how many wait | [0052](adr/0052-asking-for-a-part.md) |
+| `POST /v1/operator/requests/{request_id}/approve` | 200 | give the part the request asks for | [0052](adr/0052-asking-for-a-part.md) |
+| `POST /v1/operator/requests/{request_id}/reject` | 200 | say no, and why | [0052](adr/0052-asking-for-a-part.md) |
+| `GET /v1/operator/bank-accounts/{owner_kind}/{owner_id}` | 200 | which account it is, never the number | [0052](adr/0052-asking-for-a-part.md) |
+| `POST /v1/operator/bank-accounts/{owner_kind}/{owner_id}/reveal` | 200 | the whole account, recorded | [0052](adr/0052-asking-for-a-part.md) |
+| `PUT /v1/operator/bank-accounts/{owner_kind}/{owner_id}` | 200 | set or replace an account | [0052](adr/0052-asking-for-a-part.md) |
+| `GET /v1/operator/hosts/{host_id}/payouts` | 200 | how an institution is paid, what is owed, its payouts | [0052](adr/0052-asking-for-a-part.md) |
+| `POST /v1/operator/hosts/{host_id}/payouts` | 201 | redeem what is owed to it, from the custody key | [0052](adr/0052-asking-for-a-part.md) |
+| `POST /v1/operator/host-payouts/{payout_id}/settle` | 200 | the pesos were transferred | [0052](adr/0052-asking-for-a-part.md) |
+| `POST /v1/operator/host-payouts/{payout_id}/refund` | 200 | give the ZYR back to the custody key | [0052](adr/0052-asking-for-a-part.md) |
 
 #### Sign-in and self
 
@@ -1296,7 +1342,7 @@ The worker runs only when the chain and `ZYRCLE_OPERATOR_KEY_FILE` are configure
 | `POST /v1/operator/merchants` | `{address, name, nit, host_id?, active?, site_id?, place?, hours?, offer?}`: the participant's account address or phone key; the last four say where participants find it ([ADR 0041](adr/0041-participant-timeline-impact-and-where-to-spend.md)) | 201, `{resident_id, address, name, nit, host_id, active, site_id, place, hours, offer, notified}`, also when it updates an existing merchant (every field is replaced; blank texts become null). `notified` is how the merchant was welcomed when the role started: `email`, `push`, both or `[]` ([ADR 0051](adr/0051-everyone-finds-their-part.md)). The NIT is the KYC reference, checked off line. 404 if nobody signed in with that address, or for an unknown host; 422 if the site is not the merchant's host's |
 | `GET /v1/operator/merchants` | | Every merchant, by name, in the same shape without `notified` |
 | `GET /v1/operator/merchants/{resident_id}/export?start=&end=&format=` | | The same file as `GET /v1/merchant/export` for that merchant. 404 for an unknown one |
-| `GET /v1/operator/redemptions` | `?status=` (`requested`, `pending`, `settled`, `refunded` or `failed`) | The last 100 redemptions, newest first, with merchant name and NIT. Redemptions still `signing` are left out |
+| `GET /v1/operator/redemptions` | `?status=` (`requested`, `pending`, `settled`, `refunded` or `failed`) | The last 100 redemptions, newest first, with merchant name, NIT and `merchant_id` (to find the account to transfer to, ADR 0052). Redemptions still `signing` are left out |
 | `POST /v1/operator/redemptions/{id}/settle` | `{bank_ref}` | The pesos were transferred: `settleRedemption` on chain lowers `backing` and retires the ZYR. 409 unless `pending`; 503 without the Treasury operator key |
 | `POST /v1/operator/redemptions/{id}/refund` | | `refundRedemption` returns the ZYR to the merchant's account. 404 if unknown; 409 unless `pending`; 503 without the Treasury operator key |
 
@@ -1371,6 +1417,46 @@ matched_by}`. Credits are positive and debits negative.
 | `PUT /v1/operator/hosts/{host_id}/reporting` | `{monthly_report, report_emails?, monthly_goal_kg?}`: up to 10 emails, a goal from 1 to 10,000,000 kg or null | The same view. Emails are trimmed, lowercased and deduplicated. With the report on, each address that starts receiving it gets an email saying what it will get, once per host and address, and `notified` lists them ([ADR 0051](adr/0051-everyone-finds-their-part.md)). 422 `invalid_email` for one that is not an email; 422 `invalid` when the report is on without an email |
 | `PUT /v1/operator/sites/{site_id}/goal` | `{monthly_goal_kg?}` | `{id, name, monthly_goal_kg}`. Null or absent clears it. 404 for an unknown site |
 | `GET /v1/operator/hosts/{host_id}/greenmetric?year=` | | An `.xlsx` (`attachment; filename="zyrcle-greenmetric-<host>-<year>.xlsx"`) with four sheets: `Resumen` (figures mapped to UI GreenMetric's WS.1, WS.2 and WS.4, with what they cover), `Por mes`, `Por material` and `Certificados` (each with its verification page, IPFS copy and transaction). Kilograms received count credited deposits by the month they were made; recycled ones, material whose sale settled in the year. 422 for a year that has not started |
+
+#### Requests for a part (operator)
+
+[ADR 0052](adr/0052-asking-for-a-part.md), [`role_requests.py`](../apps/api/src/zyrcle_api/role_requests.py). Approving gives the part
+with what the request said, corrected by any field the body sets, and the welcome of
+[ADR 0051](adr/0051-everyone-finds-their-part.md) goes out as it does when the part is given by hand.
+
+| Method and path | Body | Returns |
+|---|---|---|
+| `GET /v1/operator/requests?status=` | `pending`, `approved` or `rejected` | The last 100, pending first, newest first: `{id, kind, status, note, created_at, reviewed_at, name, email, phone, details, host_name, account: {resident_id, address, email} or null, bank: the masked view or null, reviewed_by, result_ref}` |
+| `GET /v1/operator/requests/pending-count` | | `{pending}` |
+| `POST /v1/operator/requests/{id}/approve` | `{name?, host_id?, nit?, site_id?, place?, hours?, offer?, host_kind?, payout_mode?, monthly_report}` (`monthly_report` defaults to true) | `{request, notified}`. A collector or merchant gets the role (and a merchant its bank account); an institution becomes a host paid as it asked, with the request's email on its monthly report; a center becomes a collection center with a portal account for the contact. `notified` as in the other grants. 404 unknown; 409 `request_reviewed` if not pending, `center_name_taken`, `center_email_taken`; 503 `no_bank_key` if the request carries a bank account and the server has no bank key, `bank_unreadable` if it does not open |
+| `POST /v1/operator/requests/{id}/reject` | `{note}`: 3 to 1,000 characters, shown to the person | `{request, notified}`: email (and push for app users) with the note. A bank account given with the request is deleted. 409 `request_reviewed` if not pending |
+
+#### Bank accounts (operator)
+
+[ADR 0052](adr/0052-asking-for-a-part.md), [`bank_vault.py`](../apps/api/src/zyrcle_api/bank_vault.py). `owner_kind` is `merchant`
+(the merchant's resident id), `host` or `request`. The account number and the holder's ID number
+are stored encrypted with the server's bank key; these routes show them only through `reveal`.
+
+| Method and path | Body | Returns |
+|---|---|---|
+| `GET …/bank-accounts/{owner_kind}/{owner_id}` | | `{bank, account_type, holder_name, holder_id_type, last4, updated_at, updated_by}` or null |
+| `POST …/reveal` | | That view plus `number` and `holder_id`. Each call is recorded (`bank_reveal`) with the operator. 404 `no_bank_account`; 503 `no_bank_key`, or `bank_unreadable` when it does not open with the server's key |
+| `PUT …/bank-accounts/{owner_kind}/{owner_id}` | `{bank, account_type, number, holder_name, holder_id_type, holder_id}`: `ahorros` or `corriente`; `CC`, `CE`, `NIT` or `PP`; spaces, dots and dashes are dropped from the number and the ID | The view. 404 for an unknown owner; 503 `no_bank_key` |
+
+#### Institutions paid in pesos (operator)
+
+[ADR 0052](adr/0052-asking-for-a-part.md), [`host_payouts.py`](../apps/api/src/zyrcle_api/host_payouts.py). A host with
+`payout_mode = transfer` has its share paid on chain to the custody key. Paying it out redeems
+what is owed from that key, as a merchant redeems; settling retires those ZYR once the pesos are
+transferred. `PATCH /v1/operator/hosts/{id}` takes `{payout_mode?, payout_address?}`: setting
+an address without a mode means `account`, as before.
+
+| Method and path | Body | Returns |
+|---|---|---|
+| `GET /v1/operator/hosts/{id}/payouts` | | `{host_id, payout_mode, payout_address, custody, owed_cop, bank, payouts}`: `custody` says whether the custody key is configured; `owed_cop` is the host parts paid to it minus the payouts settled or pending, or null without the custody key; the last 24 payouts |
+| `POST /v1/operator/hosts/{id}/payouts` | | 201, the payout `{id, host_id, amount_cop, status: pending, request_tx, …}`. 409 `paid_at_account`, `no_bank_account`, `payout_pending`, `nothing_owed`, `custody_short` or `treasury_refused`; 503 `no_custody` without the custody key |
+| `POST /v1/operator/host-payouts/{id}/settle` | `{bank_ref}` | The payout, `settled`, with `notified`: the addresses of the host's monthly report that were emailed the amount and reference. 409 `payout_closed` unless pending, `treasury_refused` |
+| `POST /v1/operator/host-payouts/{id}/refund` | | The payout, `refunded`: the ZYR are back with the custody key and owed again. 409 `payout_closed` unless pending, `treasury_refused` |
 
 ### 3.6 Admin only
 
@@ -1536,6 +1622,10 @@ which calls are safe to repeat.
 | `POST /v1/auth/verify`, `POST /v1/auth/email`, `POST /v1/operator/login`, `POST /v1/center/login` | 401: the nonce or code was used |
 | `POST /v1/recovery` | `422 code_invalid`: the first call used the code. With a new code for the same account, it returns the live recovery |
 | `POST /v1/operator/sales` | `409 conflict`: the bags are already `sold` |
+| `POST /v1/me/requests`, `POST /v1/requests` | `409 request_pending`: a request of that kind is pending |
+| `POST /v1/operator/requests/{id}/approve`, `/reject` | `409 conflict` (`this request is <status>`) |
+| `POST /v1/operator/hosts/{id}/payouts` | `409 conflict`: a payout is pending |
+| `POST /v1/operator/host-payouts/{id}/settle`, `/refund` | `409 conflict` (`this payout is <status>`) |
 | `POST /v1/center/purchases` | `409 conflict`: the bags are already in a purchase |
 | `POST /v1/operator/purchases/{id}/accept`, `/reject` | `409 conflict` (`this purchase is <status>`) |
 | `POST /v1/operator/operators`, `POST /v1/operator/centers/{id}/users` | `409 conflict`: the email already has an account |
@@ -1619,7 +1709,9 @@ print(json.dumps(create_app(s).openapi(), indent=2))'
    ticket scans in `ticket_routes.py`; bank statements in `bank_routes.py`; certificates in
    `impact_routes.py`; payments and merchants in `payment_routes.py`; operator accounts in
    `operator_auth.py`; host reports and goals in `report_routes.py`; participants' web sign-in in
-   `resident_login.py`; the center portal in `center_portal.py`; demo-only routes in `demo.py`. A new area gets a new module with
+   `resident_login.py`; the center portal in `center_portal.py`; requests for a part and bank
+   accounts in `role_requests.py`; institutions' payouts in `host_payouts.py`; demo-only routes
+   in `demo.py`. A new area gets a new module with
    `APIRouter(prefix="/v1/...", tags=[...])`, included in `create_app` in `main.py`. A new route is
    rate limited by its class on its own; a new route that sends emailed codes must be added to
    `CODE_ROUTES` in `ratelimit.py`.

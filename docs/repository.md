@@ -38,7 +38,7 @@ zyrcle/
 │   ├── stack/          start and stop the system from the checkout, with Pinata, IPFS and
 │   │                   Anthropic stand-ins
 │   └── tests/          the journeys: a day on campus, the collection center portal, the
-│                       guide, a lost phone, the Safe
+│                       guide, asking for a part, a lost phone, the Safe
 ├── docs/               This documentation (map in docs/README.md)
 └── .github/            workflows: CI, image release, uptime check; Dependabot for base images
 ```
