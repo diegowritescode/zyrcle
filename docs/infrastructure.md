@@ -5,13 +5,15 @@ operate or rebuild it. It is written for the engineer who keeps it running.
 
 > Checked against commit `aacc8a8` (2026-12-01) and the decision records up to ADR 0051; what the
 > VPS runs and which keys are set come from `deploy/history.log` and the runbooks, not the code.
-> Production runs the images of commit `aacc8a877e57cb4baf2ee7cfd84b03abfc7f33d6` (blocks 1 to 3,
+> Production runs the images of commit `88cda50da06e69717622a16fc574589f13ed5576` (blocks 1 to 3,
 > all of block 4, the locked API dependencies, nginx 1.31 and the web built on Node 26,
 > [ADR 0030](adr/0030-blocks-3-and-4.md), the new landing and brand and the web sign-in by emailed
 > code ([ADR 0049](adr/0049-new-landing-and-brand.md), [ADR 0050](adr/0050-participants-sign-in-on-the-web-with-an-emailed-code.md)),
 > the landing's scenes told with the ring of the mark, and the welcome emails by role, the guide at
-> `/guia`, a bar per person and the Android app on GitHub releases ([ADR 0051](adr/0051-everyone-finds-their-part.md)), deployed
-> 2026-12-01 at 00:03 UTC, migration 0020), with the guardian's own key.
+> `/guia`, a bar per person and the Android app on GitHub releases ([ADR 0051](adr/0051-everyone-finds-their-part.md)), and the
+> requests for a part, encrypted bank accounts, institutions paid in pesos and part payments in ZYR
+> ([ADR 0052](adr/0052-asking-for-a-part.md)), deployed 2026-12-01 at 04:18 UTC, migration 0021), with the guardian's own key;
+> `BANK_KEY` and `CUSTODY_KEY_PATH` are not set yet (runbook 9.16).
 > Every statement comes from a file in this repository. When something is not in the repository,
 > this document says so.
 
@@ -173,8 +175,8 @@ flowchart TB
 - **Secrets.** `deploy/.env` exists only on the VPS. Private keys are files in
   `~/.avalanche-cli/key/` on the VPS ([ADR 0022](adr/0022-keys-secrets-and-production-changes.md)).
   The admin Safe's owners sign from Diego's wallets and a paper key (section 6.1).
-- **Deployed version.** The images of commit `aacc8a8`, run by digest since 2026-12-01 00:03 UTC;
-  the database is at migration 0020 (since 2026-11-29 16:52 UTC). `deploy/history.log` on the VPS records every deploy
+- **Deployed version.** The images of commit `88cda50`, run by digest since 2026-12-01 04:18 UTC;
+  the database is at migration 0021 (since the same deploy). `deploy/history.log` on the VPS records every deploy
   (section 8.3).
 - **Backups.** `deploy/backup.sh` runs from cron at 03:15 UTC into `~/backups/zyrcle`
   (runbook 9.10).

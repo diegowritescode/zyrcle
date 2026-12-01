@@ -2155,8 +2155,8 @@ Until a worker runs, its rows stay `pending`.
 In production, `0005` to `0009` went out with block 1 of v1 (2026-11-22), `0010` to `0013` with
 block 2 and `0014` to `0016` with block 3 (both 2026-11-23) ([history](history.md)). `0017`
 (block 4, M18 and M19) went out on 2026-11-26, `0018` (block 4, M20) on 2026-11-27, and `0019`
-(the center portal) and `0020` (web sign-in) on 2026-11-29. Production is at `0020`; `0021` is not
-in production yet. The dates in
+(the center portal) and `0020` (web sign-in) on 2026-11-29, and `0021` (requests, bank accounts,
+institutions' payouts) on 2026-12-01. Production is at `0021`. The dates in
 the table are the `Create Date` lines of the migration files. Every migration has a downgrade.
 Downgrades drop the tables and columns their upgrade added, so the data in them is lost.
 

@@ -13,6 +13,10 @@ the same commit.
 > Welcome emails by role, the guide at `/guia`, a bar per person and the Android app on GitHub
 > releases ([ADR 0051](adr/0051-everyone-finds-their-part.md)) are deployed (2026-12-01 00:03 UTC;
 > production runs `aacc8a8`, no migration); the app's first release is `android-4`.
+> Requests for a part, the app's first screen, bank accounts kept encrypted, institutions paid in
+> pesos and paying part in ZYR ([ADR 0052](adr/0052-asking-for-a-part.md)) are deployed (2026-12-01 04:18 UTC; production runs
+> `88cda50`, migration `0021`); the app is `android-5`. The bank key and the custody key are not
+> placed yet (runbook 9.16 of [infrastructure.md](infrastructure.md)), so both stay off.
 
 | I want to | Read |
 |---|---|

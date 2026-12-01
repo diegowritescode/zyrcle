@@ -19,7 +19,7 @@ timeline
     2026-11-27 : The API's dependencies locked : A version code per APK : M21 merchant export and M20 host report, goals and ranking figures built : Diego confirms ADRs 0044 to 0046; deployed at 15:08 UTC : M23, the old residence names removed, deployed at 20:41 UTC
     2026-11-28 : Dependabot's pull requests - new GitHub Actions, nginx 1.31 (deployed on the 29th)
     2026-11-29 : Encrypted backups leave the server for R2 : M22 the collection center portal : The admin key leaves the server : The guardian gets its own key : New landing, mark and web sign-in by emailed code
-    2026-11-30 : Everyone finds their part - welcome emails by role, the guide at /guia, a bar per person (deployed on 12-01) : First public APK on GitHub, android-4
+    2026-11-30 : Everyone finds their part - welcome emails by role, the guide at /guia, a bar per person (deployed on 12-01) : First public APK on GitHub, android-4 : The documentation audited against the code : Asking for a part - requests, a first screen, encrypted bank accounts, institutions paid in pesos, part payments (deployed on 12-01, android-5)
 ```
 
 ## 2025: the hackathon
@@ -420,6 +420,36 @@ Every kind that starts with `code_` is blanked now. Diego confirmed the record a
 it ("confirmo el adr, sube la rama, despliega y publica el apk"): pull request #11 passed CI,
 the release `android-4` was published at 23:58 UTC, and the images of `aacc8a8` went to
 production on 2026-12-01 at 00:03 UTC, with a backup first and no migration.
+
+## 2026-11-30: asking for a part
+
+Diego asked whether the documentation was all up to date. It was not: an audit against the code
+found about 150 statements left behind, most of them lists that span modules, and fixed them
+(pull request #12). It also found that tapping a collector's fill alert or a merchant's payment
+notice opened nothing: their screens were missing from the app's allow list.
+
+Reading the guide, Diego saw it never said how to become a collector or a store, nor that the app
+comes first, and asked whether the admin had any way to know who to add. There was none.
+Checking it also showed that merchants' bank accounts were stored nowhere, and that an
+institution's 10 % went in ZYR to an address it does not have. He decided the answers in
+[ADR 0052](adr/0052-asking-for-a-part.md):
+
+- requests from the app and from the web, approved or rejected in a new console tab;
+- a first screen in the app that asks what the person came for, shown once to everyone ("que la
+  vean todos una vez");
+- bank accounts "cifrado de preferencia": AES-256-GCM under a key only the server holds;
+- institutions paid in pesos by default through a custody key that reuses the merchants'
+  redemption, with their campus store's account as the option ("A con B opcional");
+- paying part of a purchase in ZYR and the rest in cash or Nequi, outside Zyrcle.
+
+The block was built in one go, the app and the web by two agents in parallel against an API
+contract fixed first. CI caught a test that had been waiting for this date: the journey asked for
+"this month's" certificate in the runner's time zone, and at 03:37 UTC on December 1 it was still
+November in Bogotá. Diego confirmed the record ("ok, confirmo el adr, continuemos, con todo eso");
+pull request #13 passed CI, and the images of `88cda50` went to production on 2026-12-01 at
+04:18 UTC, with a backup first and migration `0021`. The release `android-5` followed. The bank
+key and the custody key wait for Diego (runbook 9.16): until then no one is asked for a bank
+account, and transfer-paid institutions' shares wait.
 
 ## Where the old things are
 
