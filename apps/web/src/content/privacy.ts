@@ -3,7 +3,7 @@
  * (docs/adr/0028): the version below is what participants accept, and changing the text means a
  * new version, in this file and in the API's `privacy_version`.
  */
-export const PRIVACY_VERSION = "2026-11-22";
+export const PRIVACY_VERSION = "2026-11-30";
 
 export interface Section {
   title: string;
@@ -23,6 +23,7 @@ export const PRIVACY: Section[] = [
       "La dirección de tu cuenta en ZyrcleChain y la llave de tu teléfono, que tu app crea sin pedirte nombre ni documento.",
       "Tus depósitos: contenedor, material, peso, fecha y lo que se te pagó. Tus turnos reservados.",
       "Si lo das, tu correo de recuperación. Si activas los avisos, el identificador de tu teléfono para enviarte notificaciones.",
+      "Si pides recolectar o tener una tienda, tu nombre y tu teléfono, para contactarte sobre tu solicitud. Si tienes una tienda, su nombre, su NIT y la cuenta bancaria a la que te transferimos tus pesos: el número de la cuenta y el documento del titular se guardan cifrados, y solo se abren para hacer la transferencia, quedando registrado quién lo hizo.",
       "No pedimos datos sensibles ni tu ubicación.",
     ],
   },
@@ -31,6 +32,7 @@ export const PRIVACY: Section[] = [
     paragraphs: [
       "Abrir el contenedor, verificar lo que depositas, pagarte el anticipo y lo que te corresponde cuando se vende el material, y avisarte de esos pagos.",
       "Recuperar tu cuenta si pierdes el teléfono, con el correo que confirmaste.",
+      "Revisar tu solicitud para recolectar o tener una tienda, y pagarte lo que cambies a pesos.",
       "Publicar cifras agregadas (kilos, pagos, certificados de impacto) que no te identifican.",
     ],
   },

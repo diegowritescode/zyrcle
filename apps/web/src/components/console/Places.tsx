@@ -1,17 +1,30 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { MATERIALS, hourLabel, pesos } from "@zyrcle/client";
+import { MATERIALS, dateTime, hourLabel, pesos, shortHex } from "@zyrcle/client";
+import { Banknote, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { HostRow, OperatorAccount, SiteRow } from "@/console/api";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import type { HostPayout, HostRow, OperatorAccount, PayoutMode, SiteRow } from "@/console/api";
 import { useConsole } from "@/console/context";
 import { Empty, Loading, Section } from "./shared";
 import { failed } from "@/console/format";
-import { toldWhom } from "@/console/told";
+import { consoleErrorText } from "@/console/errors";
+import { toldPaid, toldWhom } from "@/console/told";
+import { BankAccount } from "./BankAccount";
 
 const KIND: Record<HostRow["kind"], string> = {
     university: "Universidad",
@@ -48,7 +61,10 @@ function Hosts() {
     };
 
     return (
-        <Section title="Anfitriones" description="La institución que presta sus sedes. Su parte de cada venta se paga a su dirección">
+        <Section
+            title="Anfitriones"
+            description="La institución que presta sus sedes. Recibe el 10 % de cada venta: en pesos, por transferencia a su cuenta bancaria, o en ZYR, en la cuenta en Zyrcle de su tienda"
+        >
             <form
                 className="flex flex-wrap items-end gap-2 mb-4"
                 onSubmit={(e) => {
@@ -84,31 +100,227 @@ function Hosts() {
     );
 }
 
+const PAYOUT_MODE: Record<PayoutMode, string> = {
+    transfer: "Transferencia bancaria",
+    account: "A una cuenta en Zyrcle",
+};
+const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
+
 function HostRowEditor({ host }: { host: HostRow }) {
     const { api } = useConsole();
     const queryClient = useQueryClient();
+    const saved = host.payout_mode ?? "account";
+    const [mode, setMode] = useState<PayoutMode>(saved);
     const [address, setAddress] = useState(host.payout_address ?? "");
-    const valid = address === "" || /^0x[0-9a-fA-F]{40}$/.test(address.trim());
+    const trimmed = address.trim();
+    const addressChanged = trimmed !== (host.payout_address ?? "");
+    const changed = mode !== saved || addressChanged;
+    const problem = trimmed !== "" && !ADDRESS.test(trimmed) ? "Esa dirección no es válida." : mode === "account" && !trimmed ? "Para recibir en una cuenta, pon su dirección." : null;
     const save = async () => {
         try {
-            await api.setHostAddress(host.id, address.trim() || null);
-            toast.success(address ? "Dirección guardada: sus partes pendientes se pagan ahora" : "Dirección quitada");
+            await api.setHostPayout(host.id, mode, addressChanged ? trimmed || null : undefined);
+            toast.success(
+                mode === "transfer"
+                    ? `${host.name} recibe por transferencia: su parte espera en custodia hasta que le pagues`
+                    : `${host.name} recibe en ${shortHex(trimmed)}: sus partes pendientes se pagan ahora`,
+            );
             await queryClient.invalidateQueries({ queryKey: ["op", "hosts"] });
+            await queryClient.invalidateQueries({ queryKey: ["op", "host-payouts", host.id] });
         } catch (e) {
-            failed(e);
+            toast.error(consoleErrorText(e));
         }
     };
     return (
-        <div className="rounded-xl border border-gray-100 p-4 flex flex-col gap-2 sm:flex-row sm:items-end">
-            <div className="flex-1">
-                <p className="font-semibold text-eco-forest">{host.name}</p>
-                <p className="text-xs text-eco-forest/60">{KIND[host.kind]}</p>
+        <div className="rounded-xl border border-gray-100 p-4 space-y-3">
+            <div className="flex flex-col gap-2 lg:flex-row lg:items-end">
+                <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-eco-forest">{host.name}</p>
+                    <p className="text-xs text-eco-forest/60">{KIND[host.kind]}</p>
+                </div>
+                <div className="space-y-1 lg:w-60">
+                    <Label>Cómo recibe su 10 %</Label>
+                    <Select value={mode} onValueChange={(v) => setMode(v as PayoutMode)}>
+                        <SelectTrigger aria-label={`Cómo recibe su 10 %: ${host.name}`}>
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {(Object.keys(PAYOUT_MODE) as PayoutMode[]).map((m) => (
+                                <SelectItem key={m} value={m}>
+                                    {PAYOUT_MODE[m]}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+                <div className="space-y-1 lg:w-96">
+                    <Label htmlFor={`addr-${host.id}`}>Dirección de pago (ZyrcleChain)</Label>
+                    <Input
+                        id={`addr-${host.id}`}
+                        placeholder={mode === "account" ? "0x… la cuenta de su tienda" : "0x… solo si recibe en una cuenta"}
+                        value={address}
+                        onChange={(e) => {
+                            setAddress(e.target.value);
+                            // Writing an address means being paid there, as the API reads it too.
+                            if (e.target.value.trim()) setMode("account");
+                        }}
+                    />
+                </div>
+                <Button variant="outline" disabled={!changed || problem !== null} onClick={save}>
+                    Guardar
+                </Button>
             </div>
-            <div className="space-y-1 sm:w-96">
-                <Label htmlFor={`addr-${host.id}`}>Dirección de pago (ZyrcleChain)</Label>
-                <Input id={`addr-${host.id}`} placeholder="0x… (sin dirección, su parte espera)" value={address} onChange={(e) => setAddress(e.target.value)} />
+            {changed && problem && <p className="text-xs text-amber-800">{problem}</p>}
+            <HostPayouts host={host} />
+        </div>
+    );
+}
+
+const PAYOUT_STATUS: Record<HostPayout["status"], string> = { pending: "Por transferir", settled: "Transferido", refunded: "Devuelto" };
+
+/** What Zyrcle owes an institution paid in pesos, its bank account and its payouts (docs/adr/0052). */
+function HostPayouts({ host }: { host: HostRow }) {
+    const { api } = useConsole();
+    const queryClient = useQueryClient();
+    const data = useQuery({ queryKey: ["op", "host-payouts", host.id], queryFn: () => api.hostPayouts(host.id), refetchInterval: 30_000 });
+    const [confirming, setConfirming] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const p = data.data;
+    if (data.isError) return <p className="text-xs text-red-700">No pudimos cargar lo que se le debe ni su cuenta bancaria.</p>;
+    if (!p) return <p className="text-xs text-eco-forest/50">Cargando sus pagos…</p>;
+
+    // Null only without the custody key, when the panel does not show an amount.
+    const owed = p.owed_cop ?? 0;
+    const pending = p.payouts.find((x) => x.status === "pending");
+    const done = p.payouts.filter((x) => x.status !== "pending").slice(0, 5);
+    const why =
+        p.payout_mode !== "transfer"
+            ? "Para pagarle aquí, cambia cómo recibe a transferencia."
+            : !p.bank
+              ? "Primero registra su cuenta bancaria."
+              : pending
+                ? "Hay un pago pendiente: registra la transferencia o devuélvelo."
+                : owed <= 0
+                  ? "Por ahora no se le debe nada."
+                  : null;
+
+    const start = async () => {
+        setConfirming(false);
+        setBusy(true);
+        try {
+            const out = await api.startHostPayout(host.id);
+            toast.success(`Pago de ${pesos(out.amount_cop)} iniciado`, { description: "Ahora transfiérele los pesos a su cuenta y registra la referencia del banco." });
+            await queryClient.invalidateQueries({ queryKey: ["op", "host-payouts", host.id] });
+        } catch (e) {
+            toast.error(consoleErrorText(e));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <div className="rounded-lg bg-eco-forest/5 p-3 sm:p-4 space-y-3">
+            <p className="text-sm font-semibold text-eco-forest">Su 10 %</p>
+            {p.payout_mode === "account" && (
+                <p className="text-sm text-eco-forest/70">
+                    {p.payout_address ? `Lo recibe en ZYR, en la cuenta ${shortHex(p.payout_address)}.` : "Sin dirección de pago: su parte espera hasta que pongas una."}
+                </p>
+            )}
+            {p.payout_mode === "transfer" && !p.custody && (
+                <p className="text-sm rounded-lg bg-amber-50 text-amber-900 px-3 py-2">
+                    El servidor no tiene la llave de custodia. Sin ella, la parte de las instituciones que reciben por transferencia espera en las ventas, y aquí no se puede saber
+                    cuánto se le debe. Se paga cuando la llave esté puesta.
+                </p>
+            )}
+            {p.custody && (p.payout_mode === "transfer" || owed > 0) && (
+                <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+                    <div>
+                        <p className="text-xs font-medium text-eco-forest/70">Le debemos</p>
+                        <p className="text-2xl font-bold text-eco-forest">{pesos(owed)}</p>
+                    </div>
+                    <Button disabled={busy || why !== null} onClick={() => setConfirming(true)}>
+                        <Banknote className="h-4 w-4 mr-1" /> Pagar ahora
+                    </Button>
+                    {why && <p className="text-xs text-eco-forest/60 basis-full">{why}</p>}
+                </div>
+            )}
+            {pending && <PendingPayout payout={pending} hostId={host.id} />}
+            <BankAccount owner="host" ownerId={host.id} ownerName={host.name} view={p.bank} />
+            {done.length > 0 && (
+                <ul className="space-y-1 border-t border-eco-forest/10 pt-2 text-xs text-eco-forest/70">
+                    {done.map((x) => (
+                        <li key={x.id} className="break-words">
+                            {dateTime(x.updated_at)} · {pesos(x.amount_cop)} · {PAYOUT_STATUS[x.status]}
+                            {x.bank_ref && ` · ref. ${x.bank_ref}`}
+                            {x.decided_by && ` · ${x.decided_by}`}
+                        </li>
+                    ))}
+                </ul>
+            )}
+            <AlertDialog open={confirming} onOpenChange={setConfirming}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>¿Pagarle {pesos(owed)} a {host.name}?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            La custodia cambia esos ZYR por pesos en la Tesorería. Después le transfieres los pesos a su cuenta bancaria y registras aquí la referencia del banco; con eso se le
+                            avisa por correo.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction onClick={start}>Pagar ahora</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div>
+    );
+}
+
+function PendingPayout({ payout, hostId }: { payout: HostPayout; hostId: string }) {
+    const { api } = useConsole();
+    const queryClient = useQueryClient();
+    const [ref, setRef] = useState("");
+    const [busy, setBusy] = useState(false);
+    const decide = async (settle: boolean) => {
+        setBusy(true);
+        try {
+            if (settle) {
+                const out = await api.settleHostPayout(payout.id, ref.trim());
+                const told = toldPaid(out.notified);
+                (told.told ? toast.success : toast.warning)(`Transferencia de ${pesos(payout.amount_cop)} registrada`, { description: told.text });
+            } else {
+                await api.refundHostPayout(payout.id);
+                toast.success("Devuelto: esos ZYR vuelven a la custodia y se le deben otra vez");
+            }
+            await queryClient.invalidateQueries({ queryKey: ["op", "host-payouts", hostId] });
+        } catch (e) {
+            toast.error(consoleErrorText(e));
+        } finally {
+            setBusy(false);
+        }
+    };
+    return (
+        <div className="rounded-lg border border-amber-200 bg-white p-3 space-y-2">
+            <p className="text-sm">
+                <span className="font-semibold">Pago pendiente de {pesos(payout.amount_cop)}</span>
+                <span className="text-eco-forest/60">
+                    {" "}
+                    · {dateTime(payout.created_at)}
+                    {payout.created_by && ` · lo inició ${payout.created_by}`}
+                </span>
+            </p>
+            <p className="text-xs text-eco-forest/70">Transfiérele los pesos a la cuenta de abajo y registra la referencia del banco. Si no se puede transferir, devuélvelo.</p>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                <div className="space-y-1">
+                    <Label htmlFor={`hp-ref-${payout.id}`}>Referencia de la transferencia</Label>
+                    <Input id={`hp-ref-${payout.id}`} maxLength={100} value={ref} onChange={(e) => setRef(e.target.value)} />
+                </div>
+                <Button disabled={busy || !ref.trim()} onClick={() => decide(true)}>
+                    <Banknote className="h-4 w-4 mr-1" /> Registrar transferencia
+                </Button>
+                <Button variant="outline" disabled={busy} onClick={() => decide(false)}>
+                    <Undo2 className="h-4 w-4 mr-1" /> Devolver
+                </Button>
             </div>
-            <Button variant="outline" disabled={!valid || address === (host.payout_address ?? "")} onClick={save}>Guardar</Button>
         </div>
     );
 }

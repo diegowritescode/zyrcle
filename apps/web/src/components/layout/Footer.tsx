@@ -10,6 +10,8 @@ import { BrandLogo } from "@/components/brand/Logo";
 const PLATFORM: { to?: string; href?: string; label: string }[] = [
     { to: "/guia", label: "Guía: qué hace cada quien" },
     { href: ANDROID_APK_URL, label: "Descargar la app de Android" },
+    { to: "/solicitud/institucion", label: "Pedir Zyrcle para una institución" },
+    { to: "/solicitud/centro", label: "Pedir acceso como centro de acopio" },
     { to: "/recycling", label: "Reciclar" },
     { to: "/sites", label: "Sedes y certificados" },
     { to: "/center", label: "Portal de centros de acopio" },

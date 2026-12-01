@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { dateTime, exportPeriods, pesos, shortHex, type ExportFormat } from "@zyrcle/client";
-import { Banknote, FileSpreadsheet, Pencil, Store, Undo2 } from "lucide-react";
+import { Banknote, ChevronDown, ChevronUp, FileSpreadsheet, Pencil, Store, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,8 @@ import { failed } from "@/console/format";
 import { saveFile } from "@/lib/saveFile";
 import { Empty, Loading, Section } from "./shared";
 import { toldWhom } from "@/console/told";
+import { merchantIdFor } from "@/console/requests";
+import { BankAccount } from "./BankAccount";
 
 const NONE = "none";
 const EMPTY_FORM = { address: "", name: "", nit: "", hostId: NONE, siteId: NONE, place: "", hours: "", offer: "" };
@@ -76,6 +78,7 @@ function RedemptionRow({ r }: { r: OperatorRedemption }) {
                 {r.decided_by && ` · decidió ${r.decided_by}`}
                 {r.bank_ref && ` · ${r.bank_ref}`}
             </p>
+            {r.status === "pending" && <PayTo r={r} />}
             {r.status === "pending" && (
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
                     <div className="space-y-1">
@@ -94,6 +97,31 @@ function RedemptionRow({ r }: { r: OperatorRedemption }) {
     );
 }
 
+/** Where the pesos of a redemption go: the merchant's account, with the whole number on purpose
+ * (docs/adr/0052). */
+function PayTo({ r }: { r: OperatorRedemption }) {
+    const { api } = useConsole();
+    const merchants = useQuery({ queryKey: ["op", "merchants"], queryFn: api.merchants });
+    const id = merchantIdFor(r, merchants.data);
+    if (!merchants.data && !r.merchant_id) return null;
+    if (!id) return <p className="text-xs text-amber-800">No pudimos saber cuál comercio es: busca su cuenta bancaria en la lista de comercios.</p>;
+    return (
+        <div className="rounded-lg bg-eco-forest/5 p-3">
+            <p className="text-xs font-medium text-eco-forest/70 mb-1">Transfiere a</p>
+            <BankAccount owner="merchant" ownerId={id} ownerName={r.merchant} editable={false} />
+        </div>
+    );
+}
+
+/** The last four digits of a merchant's account, in its row. */
+function BankSummary({ id }: { id: string }) {
+    const { api } = useConsole();
+    const bank = useQuery({ queryKey: ["op", "bank", "merchant", id], queryFn: () => api.bankAccount("merchant", id) });
+    if (bank.isPending) return <span className="text-eco-forest/40">…</span>;
+    if (bank.isError) return <span className="text-red-700">No cargó</span>;
+    return bank.data ? <span>{bank.data.bank} ···{bank.data.last4}</span> : <span className="text-eco-forest/60">Sin cuenta</span>;
+}
+
 function MerchantList() {
     const { api } = useConsole();
     const queryClient = useQueryClient();
@@ -106,6 +134,7 @@ function MerchantList() {
         return { start, end };
     });
     const [exporting, setExporting] = useState<string | null>(null);
+    const [open, setOpen] = useState<string | null>(null);
     const set = (field: keyof typeof EMPTY_FORM) => (value: string) => setForm((f) => ({ ...f, [field]: value }));
     const hostSites = (sites.data ?? []).filter((s) => s.host_id === form.hostId);
     const editing = list.data?.some((m) => m.address.toLowerCase() === form.address.trim().toLowerCase());
@@ -237,18 +266,21 @@ function MerchantList() {
                             <TableHead>NIT</TableHead>
                             <TableHead>Dónde gastar</TableHead>
                             <TableHead>Cuenta</TableHead>
+                            <TableHead>Cuenta bancaria</TableHead>
                             <TableHead />
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         {list.data.map((m) => (
-                            <TableRow key={m.resident_id} className={m.active ? "" : "opacity-60"}>
+                            <Fragment key={m.resident_id}>
+                            <TableRow className={m.active ? "" : "opacity-60"}>
                                 <TableCell className="font-medium">{m.name}</TableCell>
                                 <TableCell>{m.nit}</TableCell>
                                 <TableCell className="text-xs text-eco-forest/70">
                                     {m.host_id ? [m.place, m.hours].filter(Boolean).join(" · ") || "Sin ubicación" : "No aparece: sin campus"}
                                 </TableCell>
                                 <TableCell className="font-mono text-xs">{shortHex(m.address)}</TableCell>
+                                <TableCell className="text-xs whitespace-nowrap"><BankSummary id={m.resident_id} /></TableCell>
                                 <TableCell className="text-right space-x-1 whitespace-nowrap">
                                     <Button size="sm" variant="outline" disabled={exporting !== null || !period.start || !period.end} onClick={() => download(m, "xlsx")} aria-label={`Exportar en Excel: ${m.name}`}>
                                         <FileSpreadsheet className="h-3.5 w-3.5 mr-1" /> Excel
@@ -259,8 +291,22 @@ function MerchantList() {
                                     <Button size="sm" variant="outline" onClick={() => edit(m)} aria-label={`Editar ${m.name}`}>
                                         <Pencil className="h-3.5 w-3.5 mr-1" /> Editar
                                     </Button>
+                                    <Button size="sm" variant="outline" aria-expanded={open === m.resident_id} onClick={() => setOpen(open === m.resident_id ? null : m.resident_id)} aria-label={`Cuenta bancaria de ${m.name}`}>
+                                        {open === m.resident_id ? <ChevronUp className="h-3.5 w-3.5 mr-1" /> : <ChevronDown className="h-3.5 w-3.5 mr-1" />} Banco
+                                    </Button>
                                 </TableCell>
                             </TableRow>
+                            {open === m.resident_id && (
+                                <TableRow className="hover:bg-transparent">
+                                    <TableCell colSpan={6} className="bg-gray-50/60">
+                                        {/* Sticky, so on a phone it stays in view while the wide table scrolls sideways. */}
+                                        <div className="sticky left-0 max-w-[min(42rem,calc(100vw-4rem))]">
+                                            <BankAccount owner="merchant" ownerId={m.resident_id} ownerName={m.name} />
+                                        </div>
+                                    </TableCell>
+                                </TableRow>
+                            )}
+                            </Fragment>
                         ))}
                     </TableBody>
                 </Table>

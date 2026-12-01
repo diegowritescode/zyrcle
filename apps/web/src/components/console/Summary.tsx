@@ -16,6 +16,7 @@ export function Summary() {
     const sales = useQuery({ queryKey: ["op", "sales"], queryFn: api.sales, refetchInterval: 15_000 });
     const balance = useQuery({ queryKey: ["op", "balance"], queryFn: api.containersBalance, refetchInterval: 30_000 });
     const health = useQuery({ queryKey: ["op", "health"], queryFn: api.health, refetchInterval: 30_000 });
+    const requests = useQuery({ queryKey: ["op", "requests", "pending-count"], queryFn: api.requestsPending, refetchInterval: 30_000 });
     const h = health.data;
 
     const toConfirm = sales.data?.filter((s) => s.status === "recorded").length;
@@ -25,7 +26,8 @@ export function Summary() {
     return (
         <div className="space-y-6">
             <Section title="Pendientes" description="Lo que espera una decisión tuya">
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+                    <Stat label="Solicitudes por revisar" value={requests.data?.pending ?? "—"} hint="Personas que piden una parte" />
                     <Stat label="Depósitos en revisión" value={review.data?.length ?? "—"} />
                     <Stat label="Incidentes abiertos" value={incidents.data?.length ?? "—"} hint="Frenan la venta de sus bolsas" />
                     <Stat label="Ventas por confirmar" value={toConfirm ?? "—"} hint="Falta ver el pago en el banco" />

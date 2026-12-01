@@ -17,6 +17,7 @@ const Multisig = lazy(() => import("./pages/Multisig"));
 const RecyclingPage = lazy(() => import("./pages/RecyclingPage"));
 const ContainerScreen = lazy(() => import("./pages/ContainerScreen"));
 const Guide = lazy(() => import("./pages/Guide"));
+const RequestForm = lazy(() => import("./pages/RequestForm"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const SignIn = lazy(() => import("./pages/SignIn"));
 
@@ -41,6 +42,9 @@ const App = () => (
               <Route path="/" element={<Landing />} />
               <Route path="/entrar" element={<SignIn />} />
               <Route path="/guia" element={<Guide />} />
+              {/* Institutions and collection centers ask for their part here, without an account (docs/adr/0052). */}
+              <Route path="/solicitud/institucion" element={<RequestForm kind="host" />} />
+              <Route path="/solicitud/centro" element={<RequestForm kind="center" />} />
               <Route path="/sites" element={<Sites />} />
               <Route path="/console" element={<Console />} />
               <Route path="/center" element={<CenterPortal />} />

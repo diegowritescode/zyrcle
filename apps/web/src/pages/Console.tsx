@@ -12,6 +12,7 @@ import { Login } from "@/components/console/Login";
 import { Merchants } from "@/components/console/Merchants";
 import { Centers } from "@/components/console/Centers";
 import { Operators, Places, Prices } from "@/components/console/Places";
+import { Requests } from "@/components/console/Requests";
 import { Review } from "@/components/console/Review";
 import { Sales } from "@/components/console/Sales";
 import { Summary } from "@/components/console/Summary";
@@ -32,6 +33,9 @@ const Console = () => (
 function ConsoleBody() {
     const { token, api, signOut } = useConsole();
     const me = useQuery({ queryKey: ["op", "me", token], queryFn: api.me, enabled: token !== null, retry: false });
+    // Requests waiting for a decision (docs/adr/0052), on the tab itself.
+    const pending = useQuery({ queryKey: ["op", "requests", "pending-count"], queryFn: api.requestsPending, enabled: token !== null, refetchInterval: 30_000 });
+    const waiting = pending.data?.pending ?? 0;
 
     return (
         <>
@@ -46,6 +50,15 @@ function ConsoleBody() {
                                 <div className="overflow-x-auto -mx-4 px-4">
                                     <TabsList className="bg-white p-1 shadow-sm border border-gray-100 w-max">
                                         <TabsTrigger value="summary">Resumen</TabsTrigger>
+                                        <TabsTrigger value="requests">
+                                            Solicitudes
+                                            {waiting > 0 && (
+                                                <span className="ml-1.5 rounded-full bg-red-600 px-1.5 py-px text-[11px] font-semibold leading-4 text-white">
+                                                    {waiting}
+                                                    <span className="sr-only"> por revisar</span>
+                                                </span>
+                                            )}
+                                        </TabsTrigger>
                                         <TabsTrigger value="review">Revisión</TabsTrigger>
                                         <TabsTrigger value="incidents">Incidentes</TabsTrigger>
                                         <TabsTrigger value="collection">Recolección</TabsTrigger>
@@ -62,6 +75,7 @@ function ConsoleBody() {
                                 </Button>
                             </div>
                             <TabsContent value="summary" className="m-0"><Summary /></TabsContent>
+                            <TabsContent value="requests" className="m-0"><Requests /></TabsContent>
                             <TabsContent value="review" className="m-0"><Review /></TabsContent>
                             <TabsContent value="incidents" className="m-0"><Incidents /></TabsContent>
                             <TabsContent value="collection" className="m-0"><Collection /></TabsContent>

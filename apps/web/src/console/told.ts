@@ -27,3 +27,22 @@ export function toldRecipients(emails: string[] | undefined): string | null {
         ? `Le avisamos a ${emails[0]} qué va a recibir.`
         : `Les avisamos a ${emails.length} direcciones qué van a recibir.`;
 }
+
+/** After rejecting a request (docs/adr/0052): the person reads the reason where we could reach them. */
+export function toldRejection(notified: Notified | undefined): { told: boolean; text: string } {
+    const n = notified ?? [];
+    if (n.includes("email") && n.includes("push")) return { told: true, text: "Le avisamos por correo y en su app, con la razón." };
+    if (n.includes("email")) return { told: true, text: "Le avisamos por correo, con la razón." };
+    if (n.includes("push")) return { told: true, text: "Le avisamos en su app, con la razón." };
+    return { told: false, text: "No pudimos avisarle: no tiene correo ni la app con avisos, o el correo está apagado. Díselo tú." };
+}
+
+/** After registering an institution's transfer (docs/adr/0052): who got the amount and the reference. */
+export function toldPaid(emails: string[] | undefined): { told: boolean; text: string } {
+    if (!emails?.length)
+        return { told: false, text: "No le llegó el aviso a nadie: la institución no tiene correos de informe o el correo está apagado. Avísale tú." };
+    return {
+        told: true,
+        text: emails.length === 1 ? `Le avisamos a ${emails[0]} con el monto y la referencia.` : `Les avisamos a ${emails.length} direcciones con el monto y la referencia.`,
+    };
+}

@@ -1,6 +1,19 @@
 /** The operator API (docs/adr/0014), used only by the console. Participants' calls live in
  * packages/client. Every call carries the operator's session token. */
-import { exportQuery, type Bag, type Certificate, type Collection, type DownloadedFile, type ExportFormat, type Period, type Redemption, type Session } from "@zyrcle/client";
+import {
+    exportQuery,
+    type Bag,
+    type BankAccountIn,
+    type BankAccountView,
+    type Certificate,
+    type Collection,
+    type DownloadedFile,
+    type ExportFormat,
+    type HostKind,
+    type Period,
+    type Redemption,
+    type Session,
+} from "@zyrcle/client";
 import { API_URL } from "@/lib/config";
 
 export class OperatorApiError extends Error {
@@ -152,11 +165,16 @@ export interface Sale {
     lines: SaleLine[];
 }
 
+/** How an institution receives its share of each sale (docs/adr/0052): pesos by bank transfer,
+ * through the custody key (the default for new ones), or ZYR at an account (`payout_address`). */
+export type PayoutMode = "transfer" | "account";
+
 export interface HostRow {
     id: string;
     name: string;
-    kind: "university" | "residential" | "business" | "public";
+    kind: HostKind;
     payout_address: string | null;
+    payout_mode: PayoutMode;
 }
 
 export interface SiteRow {
@@ -266,6 +284,115 @@ export type MerchantIn = Pick<MerchantRow, "address" | "name" | "nit" | "host_id
 export interface OperatorRedemption extends Redemption {
     merchant: string;
     nit: string;
+    /** The merchant's account (resident id). The API does not send it yet; until it does, the
+     * console finds the merchant by name and NIT, and only when exactly one matches. */
+    merchant_id?: string;
+}
+
+export type RequestKind = "collector" | "merchant" | "host" | "center";
+
+/** What a request said (docs/adr/0052). Which keys are there depends on the kind. */
+export interface RequestDetails {
+    /** collector (optional) and merchant: the institution they want to collect for or sell at. */
+    host_id?: string | null;
+    store_name?: string | null;
+    nit?: string | null;
+    site_id?: string | null;
+    place?: string | null;
+    hours?: string | null;
+    offer?: string | null;
+    /** host and center: the institution's or the center's name. */
+    org_name?: string | null;
+    tax_id?: string | null;
+    address?: string | null;
+    note?: string | null;
+    host_kind?: HostKind | null;
+    campuses?: string | null;
+    payout_mode?: PayoutMode | null;
+}
+
+/** A request for a part as the console sees it (docs/adr/0052). */
+export interface OperatorRequest {
+    id: string;
+    kind: RequestKind;
+    status: "pending" | "approved" | "rejected";
+    /** Why it was rejected, as the person reads it. */
+    note: string | null;
+    created_at: string;
+    reviewed_at: string | null;
+    /** The person who asked (collector, merchant) or the contact (host, center). */
+    name: string;
+    /** Only the web's kinds carry one; the app's have the account's email in `account`. */
+    email: string | null;
+    phone: string | null;
+    details: RequestDetails;
+    /** The name of `details.host_id`, when there is one. */
+    host_name: string | null;
+    /** The app's kinds: the account the part is given to. */
+    account: { resident_id: string; address: string; email: string | null } | null;
+    bank: BankAccountView | null;
+    reviewed_by: string | null;
+    /** What approving created: the account, host or center id. */
+    result_ref: string | null;
+}
+
+/** Corrections before approving. Absent fields keep what the request said. */
+export interface ApproveIn {
+    name?: string;
+    host_id?: string | null;
+    nit?: string;
+    site_id?: string | null;
+    place?: string | null;
+    hours?: string | null;
+    offer?: string | null;
+    host_kind?: HostKind;
+    payout_mode?: PayoutMode;
+    /** A host receives the monthly certificate at the request's email (docs/adr/0046). */
+    monthly_report?: boolean;
+}
+
+/** An approval or a rejection, and how the person was told. For a host, `["email"]` or `[]`. */
+export interface RequestDecision {
+    request: OperatorRequest;
+    notified: Notified;
+}
+
+/** Whose bank account it is (docs/adr/0052). */
+export type BankOwner = "merchant" | "host" | "request";
+
+/** The whole account, shown on purpose and recorded with who saw it. */
+export interface BankAccountRevealed extends BankAccountView {
+    number: string;
+    holder_id: string;
+}
+
+/** A payout of an institution's share in pesos (docs/adr/0052). */
+export interface HostPayout {
+    id: string;
+    host_id: string;
+    amount_cop: number;
+    status: "pending" | "settled" | "refunded";
+    request_tx: string | null;
+    decision_tx: string | null;
+    bank_ref: string | null;
+    created_by: string | null;
+    decided_by: string | null;
+    created_at: string;
+    updated_at: string;
+    /** On a settle: the addresses told the amount and the reference. */
+    notified?: string[];
+}
+
+export interface HostPayouts {
+    host_id: string;
+    payout_mode: PayoutMode;
+    payout_address: string | null;
+    /** Whether the server has the custody key. Without it, `owed_cop` is null: the shares wait in
+     * the sales, and what is owed cannot be told. */
+    custody: boolean;
+    owed_cop: number | null;
+    bank: BankAccountView | null;
+    payouts: HostPayout[];
 }
 
 export interface ContainerBalance {
@@ -398,7 +525,13 @@ export function operatorApi(token: string | null, onUnauthorized: () => void) {
 
         hosts: () => call<HostRow[]>("/v1/operator/hosts"),
         createHost: (name: string, kind: HostRow["kind"]) => call<HostRow>("/v1/operator/hosts", json("POST", { name, kind })),
-        setHostAddress: (id: string, payout_address: string | null) => call<HostRow>(`/v1/operator/hosts/${id}`, json("PATCH", { payout_address })),
+        /** How and where the host's share is paid (docs/adr/0052). `payout_address` absent: unchanged. */
+        setHostPayout: (id: string, payout_mode: PayoutMode, payout_address?: string | null) =>
+            call<HostRow>(`/v1/operator/hosts/${id}`, json("PATCH", payout_address === undefined ? { payout_mode } : { payout_mode, payout_address })),
+        hostPayouts: (id: string) => call<HostPayouts>(`/v1/operator/hosts/${id}/payouts`),
+        startHostPayout: (id: string) => call<HostPayout>(`/v1/operator/hosts/${id}/payouts`, json("POST")),
+        settleHostPayout: (id: string, bank_ref: string) => call<HostPayout>(`/v1/operator/host-payouts/${id}/settle`, json("POST", { bank_ref })),
+        refundHostPayout: (id: string) => call<HostPayout>(`/v1/operator/host-payouts/${id}/refund`, json("POST")),
         sites: () => call<SiteRow[]>("/v1/operator/sites"),
         createSite: (host_id: string, name: string) => call<Omit<SiteRow, "host_name">>("/v1/operator/sites", json("POST", { host_id, name })),
         setSchedule: (id: string, opens_hour: number, closes_hour: number, slot_capacity: number) =>
@@ -434,6 +567,18 @@ export function operatorApi(token: string | null, onUnauthorized: () => void) {
         centerUsers: (centerId: string) => call<CenterStaff[]>(`/v1/operator/centers/${centerId}/users`),
         addCenterUser: (centerId: string, email: string, name: string) => call<CenterStaff>(`/v1/operator/centers/${centerId}/users`, json("POST", { email, name })),
         updateCenterUser: (id: string, patch: { name?: string; active?: boolean }) => call<CenterStaff>(`/v1/operator/center-users/${id}`, json("PATCH", patch)),
+
+        /** Asking for a part (docs/adr/0052): pending first, then the newest. */
+        requests: (status?: OperatorRequest["status"]) => call<OperatorRequest[]>(`/v1/operator/requests${status ? `?status=${status}` : ""}`),
+        requestsPending: () => call<{ pending: number }>("/v1/operator/requests/pending-count"),
+        approveRequest: (id: string, body: ApproveIn) => call<RequestDecision>(`/v1/operator/requests/${id}/approve`, json("POST", body)),
+        rejectRequest: (id: string, note: string) => call<RequestDecision>(`/v1/operator/requests/${id}/reject`, json("POST", { note })),
+
+        /** Bank accounts, kept encrypted (docs/adr/0052): which account it is, never the number. */
+        bankAccount: (owner: BankOwner, id: string) => call<BankAccountView | null>(`/v1/operator/bank-accounts/${owner}/${id}`),
+        /** The whole number and the holder's ID. The API records who asked, and when. */
+        revealBankAccount: (owner: BankOwner, id: string) => call<BankAccountRevealed>(`/v1/operator/bank-accounts/${owner}/${id}/reveal`, json("POST")),
+        setBankAccount: (owner: BankOwner, id: string, body: BankAccountIn) => call<BankAccountView>(`/v1/operator/bank-accounts/${owner}/${id}`, json("PUT", body)),
 
         operators: () => call<OperatorAccount[]>("/v1/operator/operators"),
         addOperator: (email: string, name: string, role: "admin" | "operator") => call<OperatorAccount>("/v1/operator/operators", json("POST", { email, name, role })),
