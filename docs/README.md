@@ -10,8 +10,9 @@ the same commit.
 > with nginx 1.31 and Node 26 since 2026-11-29), and M22 (the collection center portal, [ADR 0048](adr/0048-center-portal.md)) is deployed (2026-11-29). The new landing, brand and web sign-in by emailed code ([ADR 0049](adr/0049-new-landing-and-brand.md), [ADR 0050](adr/0050-participants-sign-in-on-the-web-with-an-emailed-code.md)) are deployed too (2026-11-29; production runs `572d02d`). Production: the web app at `https://zyrcle.deviego.xyz`, the API at
 > `https://zyrcle-backend.deviego.xyz`, one VPS with Docker Compose, and ZyrcleChain v2, an
 > Avalanche L1 on Fuji whose admin powers are held by a 2-of-3 Safe.
-> Built and not deployed yet (2026-11-30): welcome emails by role, the guide at `/guia`, a bar per
-> person and the Android app on GitHub releases ([ADR 0051](adr/0051-everyone-finds-their-part.md), accepted).
+> Welcome emails by role, the guide at `/guia`, a bar per person and the Android app on GitHub
+> releases ([ADR 0051](adr/0051-everyone-finds-their-part.md)) are deployed (2026-12-01 00:03 UTC;
+> production runs `aacc8a8`, no migration); the app's first release is `android-4`.
 
 | I want to | Read |
 |---|---|
