@@ -6,7 +6,7 @@ import { AppState, Platform } from "react-native";
 import { api } from "@/lib/api";
 import { reportError } from "@/lib/errorReports";
 import {
-  NOTIFICATION_ROUTES,
+  notificationRoute,
   getPermission,
   keepPushTokenRegistered,
   pushSupport,
@@ -23,8 +23,8 @@ const push = pushSupport();
 const native = Platform.OS !== "web";
 
 function open(notification: Notifications.Notification) {
-  const url = notification.request.content.data?.url;
-  if (typeof url === "string" && NOTIFICATION_ROUTES.has(url)) router.push(url as Href);
+  const route = notificationRoute(notification.request.content.data);
+  if (route) router.push(route as Href);
 }
 
 /**

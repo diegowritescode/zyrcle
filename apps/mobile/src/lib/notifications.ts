@@ -204,5 +204,16 @@ export async function sendTestNotification(seconds = 5): Promise<void> {
   });
 }
 
-/** Screens a notification may open (its `data.url`). */
-export const NOTIFICATION_ROUTES = new Set(["/history", "/turns", "/account", "/"]);
+/**
+ * Screens a notification may open (its `data.url`). Every `url` the API puts in a push must be here
+ * (apps/api: notifications.py, participant.py, recovery.py, recovery_worker.py, welcome.py, fill.py,
+ * payments.py), or the tap opens nothing: the collectors' fill alert (`/collect`) and the merchants'
+ * payment notices (`/shop`) were missing until 2026-11-30.
+ */
+export const NOTIFICATION_ROUTES = new Set(["/", "/history", "/turns", "/account", "/collect", "/shop"]);
+
+/** The screen a tapped notification opens, or null when its `data.url` is not one of ours. */
+export function notificationRoute(data: Record<string, unknown> | undefined): string | null {
+  const url = data?.url;
+  return typeof url === "string" && NOTIFICATION_ROUTES.has(url) ? url : null;
+}

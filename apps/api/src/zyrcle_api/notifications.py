@@ -77,7 +77,11 @@ async def enqueue(
     data: dict[str, Any],
     now: datetime,
 ) -> None:
-    """Add a notification to the outbox, once per `dedupe_key`, in the caller's transaction."""
+    """Add a notification to the outbox, once per `dedupe_key`, in the caller's transaction.
+
+    `data["url"]` is the app screen a tap opens. It must be in `NOTIFICATION_ROUTES` in
+    apps/mobile/src/lib/notifications.ts, whose tests list what each push sends; a screen missing
+    there opens nothing."""
     await db.execute(
         insert(Notification)
         .values(

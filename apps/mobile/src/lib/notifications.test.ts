@@ -2,6 +2,7 @@
  * The push token loop of the first APK, and turn reminders kept in step with the bookings
  * (docs/adr/0008, 0015). expo-notifications and React Native are replaced by stand-ins.
  */
+import { existsSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const n = vi.hoisted(() => ({
@@ -43,9 +44,14 @@ vi.mock("expo-notifications", () => ({
   scheduleNotificationAsync: async (req: { identifier: string; trigger: { date: number } }) => void n.added.push(req),
 }));
 
-const { keepPushTokenRegistered, syncTurnReminders, REMINDER_MINUTES, REGISTRATION_STEP_TIMEOUT_MS } = await import(
-  "./notifications"
-);
+const {
+  keepPushTokenRegistered,
+  syncTurnReminders,
+  notificationRoute,
+  NOTIFICATION_ROUTES,
+  REMINDER_MINUTES,
+  REGISTRATION_STEP_TIMEOUT_MS,
+} = await import("./notifications");
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
 beforeEach(() => {
@@ -174,5 +180,40 @@ describe("turn reminders", () => {
   it("skips a reminder whose moment has already passed", async () => {
     await syncTurnReminders([booking("soon", REMINDER_MINUTES - 1)] as any);
     expect(n.added).toHaveLength(0);
+  });
+});
+
+describe("where a tapped notification goes", () => {
+  // The data each push carries, as the API writes it (apps/api) or the app schedules it, and the
+  // screen the tap must open. The fill alert and the merchant's notices opened nothing until
+  // 2026-11-30: their screens were not in the allow list.
+  const sent: [string, Record<string, unknown>, string][] = [
+    ["a collector's fill alert, container_full (fill.py)", { url: "/collect", container_id: "c-1" }, "/collect"],
+    ["a merchant's payment or redemption notice (payments.py)", { url: "/shop" }, "/shop"],
+    ["a deposit's verdict, payout, sale or settlement (notifications.py)", { url: "/history", session_id: "s" }, "/history"],
+    ["a recovery started or cancelled (recovery.py)", { url: "/account", recovery_id: "r" }, "/account"],
+    ["a recovery done, on the new phone (recovery_worker.py)", { url: "/", recovery_id: "r" }, "/"],
+    ["a part given, role_granted (welcome.py)", { url: "/account" }, "/account"],
+    ["a turn reminder, scheduled on the phone", { url: "/turns", kind: "turn_reminder" }, "/turns"],
+  ];
+
+  it.each(sent)("%s opens its screen", (_, data, screen) => {
+    expect(notificationRoute(data)).toBe(screen);
+  });
+
+  it("opens nothing for an address that is not one of the app's screens, or none", () => {
+    expect(notificationRoute({ url: "/console" })).toBeNull();
+    expect(notificationRoute({ url: "https://example.com" })).toBeNull();
+    expect(notificationRoute({ url: 7 })).toBeNull();
+    expect(notificationRoute({})).toBeNull();
+    expect(notificationRoute(undefined)).toBeNull();
+  });
+
+  it("allows only addresses that are screens of the app", () => {
+    const app = new URL("../app/", import.meta.url);
+    for (const route of NOTIFICATION_ROUTES) {
+      const files = route === "/" ? ["(tabs)/index.tsx"] : [`${route.slice(1)}.tsx`, `(tabs)${route}.tsx`];
+      expect(files.some((f) => existsSync(new URL(f, app))), route).toBe(true);
+    }
   });
 });
