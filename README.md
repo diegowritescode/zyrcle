@@ -26,7 +26,7 @@ platform.
 [Architecture](docs/architecture.md) · [Decisions](docs/adr/README.md) ·
 [Android app](https://github.com/diegowritescode/zyrcle/releases/latest/download/zyrcle.apk)
 
-<img src="docs/assets/readme/landing.jpg" alt="Zyrcle's landing: a 3D campus where a student drops a bottle into a smart container" width="100%" />
+<img src="docs/assets/readme/social-preview.png" alt="Zyrcle: recycling that pays, and proves it. The loop from a weighed deposit to ZYR paid, collected, sold and split on chain, around a ZYR coin" width="100%" />
 
 </div>
 
